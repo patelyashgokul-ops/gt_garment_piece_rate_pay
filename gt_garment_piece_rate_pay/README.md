@@ -1,12 +1,12 @@
 # Garment Piece-Rate Pay â€” Phase 2
 
-Golok Technology Â· Odoo 20 Community Â· 20.0.2.0.0 Â· OPL-1 Â· USD 179
+Golok Technology Â· Odoo 20 Community Â· 20.0.3.0.0 Â· OPL-1 Â· USD 179
 
 Phase 2 adds production bundles, independent operation capacities, immutable
 production evidence, a keyboard-input barcode scan station, audited voiding and
 QWeb bundle tickets. See `.test/PHASE2_REPORT.md` for the executed verification
 status and remaining limitations. Phase 1 configuration and rate behavior below
-are retained. No quality acceptance or earnings transactions are generated.
+are retained. Phase 3 adds the protected quality and earnings workflows described below.
 
 Supervisors prepare draft bundles from active style mappings applicable to the
 product and line, then open them. Opening freezes identity, capacity and operation
@@ -174,3 +174,80 @@ recorded work within the agreement scope and original effective range.
 
 No store description page or ZIP packaging is included. This is a Phase 2 addon,
 not a publication-ready complete six-phase application.
+
+
+## Phase 3 quality and earnings engine
+
+Quality inspectors use Production > Inspect Production to inspect a valid work
+entry in whole pieces. A draft consumes no pending quantity. Confirmation can
+occur after bundle closure; closure never implies quality approval. Rejection
+requires an active company reason. A confirmed decision is permanent; report a
+quality dispute to retain the original evidence pending an authorized correction.
+
+Completed operation-pieces always equal accepted plus unresolved rejected plus
+pending inspection operation-pieces. Accepted includes successful rework recovery.
+Open rework reserves a subset of rejected pieces, never additional production.
+These quantities must not be described as finished garment quantities.
+
+Supervisors assign rework against a confirmed rejection lineage. Completion covers
+the entire assignment, then an inspector accepts/rejects the complete attempt.
+Unused assignments can be cancelled with a reason. Failed recovery releases the
+pieces for another attempt without losing the original rejection lineage. Total
+attempt volume can exceed unique rejected pieces; unique recovery cannot.
+
+Standard operation credit recovered through rework belongs to the ORIGINAL worker,
+using the ORIGINAL work date and historical snapshot. This is an operation-credit
+policy, not a determination of all wages legally owed. A different rework worker
+requires an explanatory assignment reason and a financial compensation exception.
+The additional worker's compensation remains unresolved until a manager records
+an authorized external compensation reference, or Phase 4 handles an adjustment.
+No second standard operation earning, deduction or penalty is generated.
+
+New production attempts historical rate resolution only on first valid recording.
+An identical production retry never creates a later snapshot. Missing/conflicting
+rates preserve valid production and quality evidence and create a financial
+exception. Managers use Earnings > Resolve Historical Rate and document evidence
+after approving an eligible historical agreement through the existing workflow.
+The lookup always uses original company, worker, product, operation and work date.
+Previously accepted events are credited in deterministic timestamp/type/id order.
+The resolution date becomes their earning date; original work and acceptance dates
+are preserved. Repeating resolution does not overwrite the snapshot or duplicate
+credits. Phase 2 evidence requires this controlled historical resolution.
+
+Earnings entries are append-only. Each confirmed positive acceptance event has one
+database-protected source identity and one stable credit sequence. Decimal rate
+arithmetic is followed by Odoo HALF-UP rounding with the saved currency increment.
+Each new amount equals the rounded cumulative entitlement less all prior credits.
+Valid fractional entitlements may produce a zero rounded EVENT; unresolved rates
+never produce zero placeholders. The custom Monetary field preserves this already
+rounded allocation instead of applying the live currency rounding again on storage.
+The ledger retains currency metadata, numeric aggregation and financial exports.
+
+Financial model/field access is limited to payroll officers and managers. Model
+write/unlink/copy guards protect immutable evidence even where source update ACLs
+are needed by Odoo's private attachment machinery. Operational users never receive
+financial confirmation payloads. Financial exception creation does not subscribe
+the operational detecting actor. Evidence remains private, company checked and
+anchored to its original source; replacement/reassignment/deletion is rejected.
+
+Lock hierarchy: acquire sorted company revision guards before source validation
+and evidence transitions. The same guard serializes production submission, void,
+quality, rework, rate resolution and cumulative earnings. Its UPDATE detects stale
+repeatable-read snapshots. Serialization/integrity/technical errors propagate to
+the supported Odoo request retry/rollback boundary; business methods never commit.
+Local savepoints additionally roll back failed recording/confirmation/resolution
+operations if their caller handles an exception. Database uniqueness protects
+request tokens, work-entry snapshots, source events and unresolved conditions.
+
+Production void cancels dependent drafts only when otherwise eligible. Confirmed
+quality, any non-cancelled rework, historical recovery or earnings block voiding.
+Draft inspections alone never create a permanent financial restriction.
+
+Verification uses real ORM users, view metadata, domains, actions and database
+transactions. Computer Use is prohibited by project preference. Browser rendering,
+CSS and responsive visual appearance are unobserved. Executed results, actual
+volume measurements and acceptance traceability are recorded in `.test/`.
+
+Phase 4 will add earnings sheets, approval, allocations, settlements and separate
+auditable corrections/compensation. Phase 3 creates no payslips, accounting entries,
+stock moves, deductions, final statements, payroll exports or release packages.
