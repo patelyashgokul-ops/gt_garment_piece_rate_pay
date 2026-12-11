@@ -66,13 +66,10 @@ class WorkEntryQuality(models.Model):
             rec.calculated_earnings = sum(rec.earning_entry_ids.mapped('amount'))
             rec.earnings_state = 'void' if rec.state == 'void' else 'resolved' if rec.rate_snapshot_ids and not rec.uncredited_accepted_quantity else 'unresolved'
 
-    @api.model
-    def submit_production(self, *args, **kwargs):
-        with self.env.cr.savepoint():
-            entry = super().submit_production(*args, **kwargs)
-            if entry.state == 'recorded':
-                self.env['gt.gpr.rate.snapshot']._resolve_for_entry(entry, 'production_recording', self.env.uid)
-            return entry
+    def _after_production_recorded(self):
+        super()._after_production_recorded()
+        self.env['gt.gpr.rate.snapshot']._resolve_for_entry(self, 'production_recording', self.env.uid)
+        return True
 
     def _credit_acceptances(self, earning_date=None):
         """Private orchestration; caller already authorized and holds company guard.

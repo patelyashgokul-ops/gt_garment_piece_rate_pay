@@ -136,9 +136,14 @@ class WorkEntry(models.Model):
             production_line_snapshot=bundle.production_line_id.name, backdating_reason=reason, notes=notes or '',
             void_reason=False, voided_by=False, voided_at=False)
         entry = super(WorkEntry, clean_context(self).sudo()).create(values)
+        entry.with_env(self.env)._after_production_recorded()
         op.invalidate_recordset()
         bundle.invalidate_recordset()
         return entry.with_env(self.env)
+
+    def _after_production_recorded(self):
+        """Protected extension point, called only on first validated recording."""
+        return True
 
     def _check_void_eligible(self):
         """Phase 3/4 must extend before quality/earnings can reference production."""

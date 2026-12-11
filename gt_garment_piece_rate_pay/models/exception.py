@@ -43,7 +43,8 @@ class EarningsException(models.Model):
 
     @api.model
     def _raise_condition(self, entry, kind, description, rework=None, review=None):
-        key = f'{entry.id}:{kind}:{rework.id if rework else 0}:{review.id if review else 0}'
+        condition = 'historical_rate' if kind in RATE_ISSUES else kind
+        key = f'{entry.id}:{condition}:{rework.id if rework else 0}:{review.id if review else 0}'
         previous = self.sudo().search([('deduplication_key', '=', key), ('state', '!=', 'resolved')], limit=1)
         if previous:
             return previous

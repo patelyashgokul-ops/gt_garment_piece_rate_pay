@@ -5,7 +5,7 @@ from .quality_common import QualityCase
 class TestEarningsExceptions(QualityCase):
     def test_X01_X02_deduplication(self):
         e=self.production(rate=False);self.review(e,40);self.review(e,60)
-        self.assertEqual(len(e.exception_ids.filtered(lambda x:x.exception_type=='historical_rate_resolution_required')),1)
+        self.assertEqual(len(e.exception_ids),1)
         self.assertFalse(self.ledger(e))
         self.assertFalse(e.action_resolve_rate('Attempted approved lookup'))
         self.assertTrue(all(x.state!='resolved' for x in e.exception_ids))
