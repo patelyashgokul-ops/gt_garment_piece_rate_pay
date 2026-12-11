@@ -20,6 +20,7 @@ class TestEarningsRounding(QualityCase):
         for _ in range(9):self.review(e,1)
         self.env.flush_all();self.ledger(e).invalidate_recordset()
         self.assertAlmostEqual(sum(self.ledger(e).mapped('amount')),.27)
+        self.assertAlmostEqual(e.calculated_earnings,.27)
         self.assertEqual(e.rate_snapshot_ids.currency_rounding_snapshot,.01)
 
     def test_E26_E27_split_equals_single(self):
