@@ -17,7 +17,7 @@ def positive_integer(value):
 
 def require_role(env, roles):
     if not any(env.user.has_group('gt_garment_piece_rate_pay.group_' + role) for role in roles):
-        raise AccessError(_('Your garment production role does not permit this action.'))
+        raise AccessError(env._('Your garment production role does not permit this action.'))
 
 
 def clean_context(record):

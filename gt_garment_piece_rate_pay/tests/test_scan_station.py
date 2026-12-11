@@ -49,8 +49,8 @@ class TestScanStation(ProductionCase):
 
     def test_S11_company_isolation(self):
         b = self.bundle(opened=True)
-        w = self.station(b,company_id=self.other_company.id)
-        with self.assertRaises(AccessError): w.action_validate()
+        with self.assertRaises(AccessError), self.cr.savepoint():
+            self.station(b,company_id=self.other_company.id).action_validate()
 
     def test_S12_leading_zeros(self):
         self.worker.barcode = '0000123'

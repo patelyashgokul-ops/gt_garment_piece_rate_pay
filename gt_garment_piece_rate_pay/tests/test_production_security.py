@@ -73,7 +73,7 @@ class TestProductionSecurity(ProductionCase):
                     result = self.as_role(model,role).get_view(view_id=self.env.ref(prefix+f'view_{key}_{kind}').id,view_type=kind)
                     arch = etree.fromstring(result['arch'])
                     self.assertEqual(arch.tag,kind)
-            menus = self.env['ir.ui.menu'].with_user(self.users[role])._visible_menu_ids()
+            menus = self.env['ir.ui.menu'].with_user(self.users[role]).with_context(allowed_company_ids=[self.company.id])._visible_menu_ids()
             for key in ('bundle','work_entry'):
                 self.assertIn(self.env.ref(prefix+'menu_'+key).id,menus)
             self.assertEqual(self.env.ref(prefix+'menu_scan_station').id in menus,role in ('operator','supervisor','manager'))

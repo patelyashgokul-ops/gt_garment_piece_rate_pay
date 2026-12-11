@@ -37,7 +37,7 @@ class TestBundle(ProductionCase):
         with self.assertRaises((AccessError,ValidationError)), self.cr.savepoint(): self.bundle(production_line_id=line.id)
 
     def _mo(self, **values):
-        vals = dict(product_id=self.product.id, company_id=self.company.id, product_qty=100, product_uom_id=self.product.uom_id.id)
+        vals = dict(product_id=self.product.id, company_id=self.company.id, product_qty=100)
         vals.update(values)
         return self.env['mrp.production'].with_company(self.company).create(vals)
 

@@ -1,4 +1,5 @@
 from odoo import fields, models, _
+from odoo.exceptions import AccessError
 
 
 class ProductionEntryVoid(models.TransientModel):
@@ -14,5 +15,7 @@ class ProductionEntryVoid(models.TransientModel):
     def action_void(self):
         self.ensure_one()
         self.check_access('write')
+        if self.create_uid != self.env.user:
+            raise AccessError(_('Use your own correction session.'))
         self.work_entry_id.action_void(self.reason)
         return {'type': 'ir.actions.act_window_close'}

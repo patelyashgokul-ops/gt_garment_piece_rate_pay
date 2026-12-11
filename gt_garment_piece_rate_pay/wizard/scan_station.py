@@ -30,6 +30,8 @@ class ScanStation(models.TransientModel):
     def _check_session(self):
         self.ensure_one()
         self.check_access('write')
+        if self.create_uid != self.env.user:
+            raise AccessError(_('Use your own scan station session.'))
         require_role(self.env, ('operator', 'supervisor', 'manager'))
         # Reject a stale station after switching the currently selected company.
         if self.company_id != self.env.company or self.company_id.id not in self.env.companies.ids:
