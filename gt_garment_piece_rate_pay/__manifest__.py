@@ -10,7 +10,7 @@
     'depends': ['base', 'mail', 'web', 'hr', 'mrp'],
     'demo_url': 'mailto:patelyash.gokul@gmail.com?subject=Schedule%20Demo%20-%20Garment%20Piece-Rate%20Pay',
     'data': [
-        'security/security.xml', 'security/ir.model.access.csv',
+        'security/security.xml', 'security/ir.access.csv',
         'data/sequences.xml',
         'views/operation_views.xml', 'views/production_line_views.xml',
         'views/style_operation_views.xml', 'views/worker_views.xml',

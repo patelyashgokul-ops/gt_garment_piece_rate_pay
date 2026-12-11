@@ -76,6 +76,7 @@ class PieceRate(models.Model):
     @api.model_create_multi
     def create(self, vals_list):
         for vals in vals_list:
+            self._validate_basis_input(vals)
             if vals.get('state', 'draft') != 'draft' or any(k in vals for k in self._audit_fields()):
                 raise AccessError(_('Agreements must be created as drafts and approved through the approval action.'))
             if 'currency_id' in vals:
@@ -91,6 +92,7 @@ class PieceRate(models.Model):
 
     def write(self, vals):
         self.check_access('write')
+        self._validate_basis_input(vals)
         if set(vals) & (self._audit_fields() | {'state', 'currency_id', 'name'}):
             raise AccessError(_('Use the authorized agreement lifecycle actions.'))
         protected = {'company_id', 'operation_id', 'worker_id', 'product_id', 'date_start', 'date_end', 'rate_amount', 'rate_basis_qty', 'agreement_reference', 'agreement_notes'}
@@ -99,6 +101,13 @@ class PieceRate(models.Model):
         if 'rate_amount' in vals and not math.isfinite(float(vals['rate_amount'])):
             raise ValidationError(_('Rate amount must be finite.'))
         return super().write(vals)
+
+    @api.model
+    def _validate_basis_input(self, vals):
+        if 'rate_basis_qty' in vals:
+            value = vals['rate_basis_qty']
+            if isinstance(value, bool) or str(value) not in ('1', '10', '100'):
+                raise ValidationError(_('Rate basis must be an integer: 1, 10 or 100.'))
 
     def _require_manager(self):
         self.check_access('write')

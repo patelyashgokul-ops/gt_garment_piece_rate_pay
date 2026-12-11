@@ -1,0 +1,105 @@
+import threading
+from uuid import uuid4
+
+from psycopg2.errors import SerializationFailure
+from odoo import api, Command, SUPERUSER_ID
+from odoo.exceptions import AccessError, UserError, ValidationError
+from odoo.tests import new_test_user
+
+from .common import GPRCase
+
+
+class TestMultiCompany(GPRCase):
+    def test_t44_search_read_isolation(self):
+        rate=self.approved()
+        for model,record in (('gt.gpr.operation',self.operation),('gt.gpr.production.line',self.line),('gt.gpr.worker',self.worker),('gt.gpr.style.operation',self.mapping),('gt.gpr.rate',rate)):
+            other=self.env[model].with_user(self.other_manager).with_context(allowed_company_ids=[self.other_company.id])
+            self.assertNotIn(record.id,other.search([]).ids)
+            with self.assertRaises(AccessError):
+                other.browse(record.id).read(['display_name'])
+            with self.assertRaises(AccessError):
+                other.browse(record.id).export_data(['display_name'])
+        with self.assertRaises(AccessError):
+            self.as_role('gt.gpr.rate','manager')._resolve_rate(self.other_company,self.worker,self.product,self.operation,self.day)
+
+    def test_t45_cross_company_bypass(self):
+        model=self.as_role('gt.gpr.operation','manager')
+        with self.assertRaises(AccessError):
+            model.create({'name':'Forbidden','company_id':self.other_company.id})
+        with self.assertRaises(ValidationError):
+            self.operation.with_user(self.users['manager']).write({'company_id':self.other_company.id})
+        with self.assertRaises(AccessError):
+            model.with_context(allowed_company_ids=[self.other_company.id]).create({'name':'Forged context'})
+        foreign=self.other_operation.with_user(self.users['manager']).with_context(allowed_company_ids=[self.company.id])
+        with self.assertRaises(AccessError):
+            foreign.write({'name':'Forbidden edit'})
+
+    def test_t46_concurrent_approval(self):
+        """Real committed fixtures and concurrent independent DB transactions.
+
+        All committed records stay in the isolated test DB as concurrency evidence.
+        Do not commit the TransactionCase cursor or its ordinary fixtures.
+        """
+        registry=self.env.registry
+        token=uuid4().hex
+        with registry.cursor() as cr:
+            env=api.Environment(cr,SUPERUSER_ID,{})
+            company=env['res.company'].create({'name':f'GPR concurrency {token}'})
+            env=env(context={'allowed_company_ids':[company.id]})
+            manager=new_test_user(env,login=f'gpr_concurrency_{token}',
+                groups='base.group_user,gt_garment_piece_rate_pay.group_manager',
+                company_id=company.id,company_ids=[Command.set(company.ids)])
+            operation=env['gt.gpr.operation'].create({'name':'Concurrent operation','company_id':company.id})
+            rates=env['gt.gpr.rate'].with_user(manager).create([
+                {'company_id':company.id,'operation_id':operation.id,'date_start':'2026-01-01','rate_amount':1,'agreement_reference':'Concurrency evidence'} for _ in range(2)])
+            ids=rates.ids
+            company_id,manager_id=company.id,manager.id
+            cr.commit()
+        barrier=threading.Barrier(2,timeout=20)
+        results=[]
+        result_lock=threading.Lock()
+
+        def approve(rate_id):
+            try:
+                for attempt in range(3):
+                    try:
+                        with registry.cursor() as cr:
+                            env=api.Environment(cr,manager_id,{'allowed_company_ids':[company_id]})
+                            rec=env['gt.gpr.rate'].browse(rate_id)
+                            # Both transactions establish a snapshot before locking.
+                            self.assertEqual(rec.state,'draft')
+                            if attempt==0:
+                                barrier.wait()
+                            rec.action_approve()
+                            cr.commit()
+                        outcome='approved'
+                        break
+                    except SerializationFailure:
+                        continue
+                    except ValidationError:
+                        outcome='overlap_rejected'
+                        break
+                else:
+                    outcome='retry_exhausted'
+            except Exception as exc:
+                outcome=f'{type(exc).__name__}: {exc}'
+            with result_lock:
+                results.append(outcome)
+
+        threads=[threading.Thread(target=approve,args=(i,),daemon=True) for i in ids]
+        for thread in threads:
+            thread.start()
+        for thread in threads:
+            thread.join(45)
+        self.assertTrue(all(not t.is_alive() for t in threads),'Approval transactions did not finish')
+        self.assertCountEqual(results,['approved','overlap_rejected'])
+        with registry.cursor() as cr:
+            env=api.Environment(cr,manager_id,{'allowed_company_ids':[company_id]})
+            states=env['gt.gpr.rate'].browse(ids).mapped('state')
+            self.assertCountEqual(states,['approved','draft'])
+
+    def test_shared_product_and_company_codes(self):
+        rec=self.env['gt.gpr.operation'].create({'name':'Other company same code','code':self.operation.code,'barcode':self.operation.barcode,'company_id':self.other_company.id})
+        self.assertEqual(rec.code,self.operation.code)
+        self.assertFalse(self.product.company_id)
+        self.assertEqual(self.mapping.product_id,self.product)
