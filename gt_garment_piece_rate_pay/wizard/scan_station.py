@@ -19,6 +19,7 @@ class ScanStation(models.TransientModel):
     product_id = fields.Many2one(related='bundle_id.product_id', readonly=True)
     work_date = fields.Date(required=True, default=fields.Date.context_today)
     backdating_reason = fields.Text()
+    submission_method = fields.Selection([('barcode_scan', 'Barcode Scan / Typed Barcode'), ('authorized_manual_entry', 'Authorized Manual Entry')], required=True, default='barcode_scan')
     completed_quantity = fields.Integer(string='4. Completed Pieces')
     planned_quantity = fields.Integer(related='bundle_operation_id.planned_quantity', readonly=True)
     already_completed_quantity = fields.Integer(related='bundle_operation_id.completed_quantity', readonly=True)
@@ -75,7 +76,7 @@ class ScanStation(models.TransientModel):
         self.request_token = uuid4().hex
         self.feedback_message = False
 
-    @api.onchange('operation_barcode', 'completed_quantity', 'work_date', 'backdating_reason')
+    @api.onchange('operation_barcode', 'completed_quantity', 'work_date', 'backdating_reason', 'submission_method')
     def _onchange_payload(self):
         self.request_token = uuid4().hex
         self.feedback_message = False
@@ -98,7 +99,7 @@ class ScanStation(models.TransientModel):
         previous = self.env['gt.gpr.work.entry'].search([('company_id', '=', self.company_id.id), ('request_token', '=', self.request_token)], limit=1)
         entry = self.env['gt.gpr.work.entry'].submit_production(self.company_id.id, worker.id, op.id,
             self.completed_quantity, self.request_token, work_date=self.work_date,
-            backdating_reason=self.backdating_reason or '')
+            backdating_reason=self.backdating_reason or '', submission_method=self.submission_method)
         self.write({'last_entry_reference': entry.name, 'feedback_message': _('This submission was already recorded.') if previous else _('Production recorded: %s pieces.', entry.completed_quantity)})
         # Keep the token and successful payload until explicit Next/Reset; retries
         # therefore identify the original request even after an RPC response loss.

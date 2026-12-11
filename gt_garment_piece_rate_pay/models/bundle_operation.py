@@ -61,6 +61,8 @@ class BundleOperation(models.Model):
                     or (mapping.production_line_id and mapping.production_line_id != rec.bundle_id.production_line_id)):
                 raise ValidationError(_('Use an active style operation applicable to this product, company and production line.'))
             positive_integer(rec.planned_quantity)
+            if rec.planned_quantity > rec.bundle_id.quantity:
+                raise ValidationError(_('Operation capacity cannot exceed the bundle garment quantity.'))
 
     def _freeze_snapshots(self):
         for rec in self:

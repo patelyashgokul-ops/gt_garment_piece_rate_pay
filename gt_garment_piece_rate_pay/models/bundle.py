@@ -142,6 +142,8 @@ class Bundle(models.Model):
         frozen = {'name', 'barcode', 'company_id', 'product_id', 'production_line_id', 'production_order_id', 'production_date', 'quantity', 'operation_ids', 'source_reference', 'batch_reference', 'style_reference'}
         if set(vals) & frozen and any(r.state != 'draft' for r in self):
             raise UserError(_('Opened bundle identity and operation capacity are frozen.'))
+        if 'cancellation_reason' in vals and any(r.state == 'cancelled' for r in self):
+            raise UserError(_('The cancellation evidence is permanent.'))
         if 'quantity' in vals:
             vals = dict(vals, quantity=positive_integer(vals['quantity']))
         if 'name' in vals:

@@ -97,3 +97,30 @@ class TestScanStation(ProductionCase):
         self.assertNotEqual(w.request_token,token)
         w.action_reset()
         self.assertFalse(w.worker_id)
+
+    def test_factory_workflow_backend(self):
+        workers = [self.worker, self.another_worker()]
+        employee = self.env['hr.employee'].create({'name':'Worker C','company_id':self.company.id})
+        workers.append(self.env['gt.gpr.worker'].create({'company_id':self.company.id,'employee_id':employee.id,'production_line_id':self.line.id,'allowed_operation_ids':[Command.set(self.operation.ids)]}))
+        for i in range(3):
+            op = self.env['gt.gpr.operation'].create({'company_id':self.company.id,'name':f'Parallel operation {i}','code':f'PAR{i}'})
+            self.env['gt.gpr.style.operation'].create({'company_id':self.company.id,'product_id':self.product.id,'operation_id':op.id})
+        b = self.bundle(opened=True)
+        self.assertEqual(b.total_operation_capacity,400)
+        stations = []
+        for worker,qty,remaining in zip(workers,(40,35,25),(60,25,0)):
+            station = self.station(b,worker_barcode=worker.barcode,completed_quantity=qty)
+            station.action_validate()
+            station.action_submit()
+            self.assertEqual(station.remaining_quantity,remaining)
+            stations.append(station)
+        self.assertEqual(b.production_progress,25)
+        with self.assertRaises(ValidationError): self.submit(b,1)
+        stations[0].action_submit()
+        self.assertEqual(len(b.work_entry_ids),3)
+        original = b.work_entry_ids.filtered(lambda e:e.completed_quantity == 35)
+        wizard = self.as_role('gt.gpr.work.entry.void.wizard','supervisor').create({'work_entry_id':original.id,'reason':'Incorrect count'})
+        wizard.action_void()
+        self.assertEqual(original.state,'void')
+        self.assertEqual(b.operation_ids.filtered(lambda op:op.operation_id.id == self.operation.id).remaining_quantity,35)
+        self.assertEqual(b.production_progress,16.25)
