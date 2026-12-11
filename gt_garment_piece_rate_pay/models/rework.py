@@ -92,7 +92,7 @@ class Rework(models.Model):
             rec = self._generate(vals).with_env(self.env)
             if different:
                 self.env['gt.gpr.exception']._raise_condition(entry, 'cross_worker_rework_compensation',
-                    _('A different worker performed rework. Additional compensation remains subject to authorized review; standard operation credit belongs to the original worker.'), rework=rec)
+                    _('A different worker is assigned to rework. Additional compensation remains subject to authorized review; standard operation credit belongs to the original worker.'), rework=rec)
             records |= rec
         return records
 
