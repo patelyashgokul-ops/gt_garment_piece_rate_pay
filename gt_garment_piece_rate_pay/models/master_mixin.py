@@ -2,6 +2,7 @@ from uuid import uuid4
 
 from odoo import api, fields, models, _
 from odoo.exceptions import AccessError, ValidationError, UserError
+from .integrity import lock_references
 
 
 class MasterMixin(models.AbstractModel):
@@ -64,6 +65,24 @@ class MasterMixin(models.AbstractModel):
     @api.constrains('company_id')
     def _check_owned_relations(self):
         # Called explicitly after relationship changes by each concrete model.
+        keys = []
+        for rec in self:
+            if rec._name == 'gt.gpr.rate':
+                keys.append(('currency', rec.company_id.id))
+            for key in rec._company_links():
+                for target in rec[key]:
+                    if target._name == 'hr.employee':
+                        keys.append(('employee', target.id))
+                    elif target._name == 'product.product':
+                        keys.extend([('variant', target.id), ('product', target.product_tmpl_id.id)])
+                    elif target._name == 'mrp.workcenter':
+                        # ID-only SQL avoids granting operational users access to
+                        # private resource records merely to assign a workcenter.
+                        target.flush_recordset(['resource_id'])
+                        self.env.cr.execute('SELECT resource_id FROM mrp_workcenter WHERE id=%s', [target.id])
+                        resource_id = self.env.cr.fetchone()[0]
+                        keys.extend([('workcenter', target.id), ('resource', resource_id)])
+        lock_references(self.env, keys)
         for rec in self:
             for key in rec._company_links():
                 related = rec[key]

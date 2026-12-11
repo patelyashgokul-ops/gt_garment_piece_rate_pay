@@ -1,3 +1,4 @@
+from . import integrity
 from . import master_mixin
 from . import operation
 from . import production_line
