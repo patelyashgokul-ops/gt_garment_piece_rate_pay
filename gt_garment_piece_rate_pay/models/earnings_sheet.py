@@ -34,6 +34,7 @@ class EarningsSheet(models.Model):
     production_line_ids = fields.Many2many('gt.gpr.production.line', check_company=True)
     line_ids = fields.One2many('gt.gpr.sheet.line', 'sheet_id')
     allocation_ids = fields.One2many('gt.gpr.earning.allocation', 'sheet_id')
+    prior_allocation_ids = fields.One2many('gt.gpr.earning.allocation', 'sheet_id', domain=[('is_prior_period','=',True)])
     adjustment_ids = fields.Many2many('gt.gpr.adjustment')
     review_ids = fields.One2many('gt.gpr.sheet.review', 'sheet_id')
     worker_count = fields.Integer()
@@ -271,6 +272,8 @@ class EarningsSheet(models.Model):
             adjustment_ids=[(6, 0, active.adjustment_id.ids)]))
 
     def _validate_sources(self):
+        if self.currency_id != self.company_id.currency_id:
+            raise ValidationError(_('Historical currency differs from the company currency. Resolve externally before approval.'))
         active = self.allocation_ids.filtered(lambda a: a.state != 'released')
         if not active:
             raise ValidationError(_('An earnings sheet must contain an active source.'))
@@ -289,9 +292,15 @@ class EarningsSheet(models.Model):
                     or day > min(self.date_end, production_today(self)) or (day < self.date_start and not self.include_prior_unallocated)):
                 raise ValidationError(_('Source identity, date, company, currency or amount does not reconcile.'))
             if a.earning_entry_id:
+                event = source.source_quality_review_id or source.source_rework_id
+                snapshot = source.rate_snapshot_id
                 if (source.work_entry_id.state != 'recorded' or a.accepted_quantity_snapshot != source.accepted_quantity
                     or a.rate_amount_snapshot != source.rate_amount_snapshot or a.rate_basis_qty_snapshot != source.rate_basis_qty_snapshot
-                    or a.work_date_snapshot != source.work_date or a.acceptance_date_snapshot != source.acceptance_date):
+                    or a.work_date_snapshot != source.work_date or a.acceptance_date_snapshot != source.acceptance_date
+                    or event.state != ('confirmed' if source.source_quality_review_id else 'inspected')
+                    or event.accepted_quantity != source.accepted_quantity or event.work_entry_id != source.work_entry_id
+                    or snapshot.work_entry_id != source.work_entry_id or snapshot.currency_id != source.currency_id
+                    or snapshot.rate_amount_snapshot != source.rate_amount_snapshot or snapshot.rate_basis_qty_snapshot != source.rate_basis_qty_snapshot):
                     raise ValidationError(_('Production quantity or historical rate evidence differs.'))
             elif source.state != 'approved':
                 raise ValidationError(_('Adjustment approval is no longer valid.'))
@@ -313,7 +322,11 @@ class EarningsSheet(models.Model):
                 earning_date=a.earning_date_snapshot, quantity=a.accepted_quantity_snapshot, rate=amount(a.rate_amount_snapshot),
                 basis=a.rate_basis_qty_snapshot, amount=amount(a.amount_snapshot), prior=a.is_prior_period,
                 reference=a.source_reference_snapshot, product=a.product_name_snapshot, operation=a.operation_name_snapshot,
-                bundle=a.bundle_reference_snapshot) for a in active],
+                bundle=a.bundle_reference_snapshot,
+                source_identity={key:a.earning_entry_id[key].id for key in ('work_entry_id','rate_snapshot_id','rate_id',
+                    'source_quality_review_id','source_rework_id','production_line_id','product_id','operation_id','bundle_id')}
+                    if a.earning_entry_id else dict(approved_by=a.adjustment_id.approved_by.id,
+                        approved_at=str(a.adjustment_id.approved_at),case=a.adjustment_id.correction_case_reference)) for a in active],
             workers=[dict(id=l.worker_id.id, employee=l.employee_id.id, name=l.worker_name_snapshot, code=l.worker_code_snapshot,
                 **{k: amount(l[k]) for k in self._summary(active).keys()}) for l in self.line_ids.sorted('worker_id')],
             total=amount(self.total_earnings), exceptions=self.exception_snapshot)
@@ -453,6 +466,29 @@ class EarningsSheet(models.Model):
         require_role(self.env, ('manager',))
         return dict(type='ir.actions.act_window', res_model='gt.gpr.sheet.approve.wizard', view_mode='form', target='new',
             context=dict(default_sheet_id=self.id, default_company_id=self.company_id.id))
+
+    def action_review(self):
+        self.ensure_one()
+        self.check_access('read')
+        require_role(self.env, ('supervisor','manager'))
+        review = self.review_ids.filtered(lambda r:r.state == 'pending' and r.assigned_reviewer_id.id == self.env.uid)
+        review.ensure_one()
+        return review.action_open_review()
+
+    def action_view_earnings(self):
+        return self.action_open_sources('earnings')
+
+    def action_view_adjustments(self):
+        return self.action_open_sources('adjustments')
+
+    def action_view_disputes(self):
+        return self.action_open_sources('disputes')
+
+    def action_view_prior(self):
+        return self.action_open_sources('prior')
+
+    def action_view_supplementary(self):
+        return self.action_open_sources('supplementary')
 
     def action_open_sources(self, kind):
         self.ensure_one()

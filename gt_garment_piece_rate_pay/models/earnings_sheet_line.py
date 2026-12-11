@@ -1,5 +1,6 @@
-from odoo import fields, models
+from odoo import api, fields, models
 from .earning_entry import HistoricalMonetary
+from .financial_common import check_monetary_grouping
 
 
 class EarningsSheetLine(models.Model):
@@ -28,3 +29,8 @@ class EarningsSheetLine(models.Model):
     unresolved_exception_count = fields.Integer()
     allocation_ids = fields.One2many('gt.gpr.earning.allocation', 'sheet_line_id')
     _worker_unique = models.Constraint('UNIQUE(sheet_id, worker_id)', 'One worker summary per sheet is required.')
+
+    @api.model
+    def _read_group(self, domain, groupby=(), aggregates=(), having=(), offset=0, limit=None, order=None):
+        check_monetary_grouping(self,domain,groupby,aggregates)
+        return super()._read_group(domain,groupby,aggregates,having,offset,limit,order)

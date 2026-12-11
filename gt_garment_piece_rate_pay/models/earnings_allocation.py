@@ -1,5 +1,6 @@
 from odoo import api, fields, models
 from .earning_entry import HistoricalMonetary
+from .financial_common import check_monetary_grouping
 
 
 class EarningAllocation(models.Model):
@@ -43,6 +44,11 @@ class EarningAllocation(models.Model):
         # deliberately stop upgrade; historical records are never deleted.
         for column in ('earning_entry_id', 'adjustment_id'):
             self.env.cr.execute(f"CREATE UNIQUE INDEX IF NOT EXISTS gt_gpr_allocation_active_{column} ON gt_gpr_earning_allocation ({column}) WHERE state IN ('reserved', 'approved')")
+
+    @api.model
+    def _read_group(self, domain, groupby=(), aggregates=(), having=(), offset=0, limit=None, order=None):
+        check_monetary_grouping(self,domain,groupby,aggregates)
+        return super()._read_group(domain,groupby,aggregates,having,offset,limit,order)
 
 
 class EarningAvailability(models.Model):

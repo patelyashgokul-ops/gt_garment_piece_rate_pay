@@ -1,4 +1,5 @@
 from odoo import Command
+from odoo.tests import Form
 from odoo.exceptions import AccessError, ValidationError
 from .financial_common import FinancialCase
 
@@ -90,6 +91,28 @@ class TestFinancialSecurity(FinancialCase):
         self.assertEqual(metadata['total_earnings']['currency_field'],'currency_id')
         model=self.env.ref('gt_garment_piece_rate_pay.action_sheet_review').res_model
         self.assertEqual(model,'gt.gpr.sheet.review')
+
+    def test_backend_adjustment_form_defaults_and_save(self):
+        earning = self.earning()
+        with Form(self.as_role('gt.gpr.adjustment','payroll')) as form:
+            form.worker_id = self.worker
+            form.adjustment_type = 'additional_piece_earnings'
+            form.original_earning_id = earning
+            form.amount = 12
+            form.reason = 'Signed additional entitlement'
+            form.calculation_basis = 'Approved work agreement'
+            form.correction_case_reference = 'FORM-CASE'
+        self.assertEqual(form.record.state,'draft')
+        self.assertEqual(form.record.currency_id,self.company.currency_id)
+
+    def test_backend_dispute_form_defaults_and_save(self):
+        with Form(self.as_role('gt.gpr.earnings.dispute','payroll')) as form:
+            form.worker_id = self.worker
+            form.dispute_type = 'other'
+            form.worker_statement = 'Please investigate missing credit'
+            form.description = 'Documented worker report'
+        self.assertEqual(form.record.state,'open')
+        self.assertEqual(form.record.reported_by,self.users['payroll'])
 
     def test_wizard_forged_target(self):
         self.earning()

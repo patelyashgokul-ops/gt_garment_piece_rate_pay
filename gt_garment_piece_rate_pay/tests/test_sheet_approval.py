@@ -84,6 +84,41 @@ class TestSheetApproval(FinancialCase):
         sheet = self.generate(worker_ids=self.worker.ids)
         self.assertEqual(sheet.unresolved_exception_count, 0)
 
+    def test_EX01_EX09_real_missing_rate_and_late_resolution(self):
+        self.earning()
+        original = self.approve(self.generate())
+        snapshot = original.approval_snapshot
+        operation = self.env['gt.gpr.operation'].create(dict(name='Unpriced operation',company_id=self.company.id))
+        self.worker.allowed_operation_ids = [Command.link(operation.id)]
+        self.env['gt.gpr.style.operation'].create(dict(company_id=self.company.id,product_id=self.product.id,operation_id=operation.id))
+        bundle = self.bundle(opened=True,quantity=10)
+        source = self.as_role('gt.gpr.work.entry','operator').submit_production(self.company.id,self.worker.id,
+            bundle.operation_ids.filtered(lambda o:o.operation_id==operation).id,10,'unpriced-production')
+        self.review(source,10)
+        preview = self.as_role('gt.gpr.sheet','payroll').preview(self.scope())
+        self.assertEqual(preview['candidate_earning_count'],0)
+        self.assertGreater(preview['unresolved_exception_count'],0)
+        self.approved(date_end=False,operation_id=operation.id,rate_amount=2)
+        source.with_user(self.users['manager']).action_resolve_rate('Historical entitlement confirmed','LATE-AGREEMENT')
+        supplementary = self.generate(sheet_type='supplementary',original_sheet_id=original.id)
+        self.assertEqual(supplementary.total_earnings,20)
+        self.approve(supplementary)
+        self.assertEqual(original.approval_snapshot,snapshot)
+
+    def test_EX02_unrelated_company_exception_excluded(self):
+        self.earning()
+        env = self.env(user=self.other_manager.id,context=dict(self.env.context,allowed_company_ids=self.other_company.ids))
+        line = env['gt.gpr.production.line'].create(dict(name='Other source line',company_id=self.other_company.id))
+        worker = env['gt.gpr.worker'].create(dict(employee_id=self.other_employee.id,company_id=self.other_company.id,
+            production_line_id=line.id,allowed_operation_ids=[Command.set(self.other_operation.ids)]))
+        env['gt.gpr.style.operation'].create(dict(company_id=self.other_company.id,product_id=self.product.id,operation_id=self.other_operation.id))
+        bundle = env['gt.gpr.bundle'].create(dict(company_id=self.other_company.id,product_id=self.product.id,production_line_id=line.id,quantity=10))
+        bundle.action_prepare_operations()
+        bundle.action_open()
+        source = env['gt.gpr.work.entry'].submit_production(self.other_company.id,worker.id,bundle.operation_ids.id,10,'other-company-exception')
+        self.assertTrue(source.exception_ids)
+        self.assertEqual(self.generate().unresolved_exception_count,0)
+
     def test_cancellation_requires_manager_after_submission(self):
         self.earning()
         sheet = self.generate()

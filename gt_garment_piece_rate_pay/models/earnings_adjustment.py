@@ -1,4 +1,5 @@
 import math
+from decimal import Decimal
 from uuid import uuid4
 from odoo import api, fields, models, _
 from odoo.exceptions import AccessError, ValidationError
@@ -120,6 +121,15 @@ class EarningsAdjustment(models.Model):
             raise AccessError(_('Only draft financial inputs may be edited. Use authorized workflow actions.'))
         if 'amount' in vals and not math.isfinite(float(vals['amount'])):
             raise ValidationError(_('Amount must be finite.'))
+        vals = dict(vals)
+        if vals.get('correction_case_reference'):
+            vals['correction_case_reference'] = vals['correction_case_reference'].strip().upper()
+        for rec in self:
+            validate_inputs(self.env, vals, rec.company_id, {
+                'worker_id':'gt.gpr.worker', 'original_earning_id':'gt.gpr.earning.entry',
+                'original_sheet_id':'gt.gpr.sheet', 'original_sheet_line_id':'gt.gpr.sheet.line',
+                'work_entry_id':'gt.gpr.work.entry', 'rework_id':'gt.gpr.rework',
+                'exception_id':'gt.gpr.exception', 'dispute_id':'gt.gpr.earnings.dispute'})
         with self.env.cr.savepoint():
             result = super(EarningsAdjustment, self)._transition(vals)
             self._validate_adjustment()
@@ -206,7 +216,8 @@ class EarningsAdjustment(models.Model):
             raise ValidationError(_('This entitlement, dispute or correction case has already been compensated.'))
         if self.amount < 0:
             negative = others.filtered(lambda a: a.original_earning_id == self.original_earning_id and a.amount < 0)
-            if -sum(negative.mapped('amount')) - self.amount > self.original_earning_id.amount:
+            corrected = -sum((Decimal(str(a.amount)) for a in negative), Decimal(0)) - Decimal(str(self.amount))
+            if corrected > Decimal(str(self.original_earning_id.amount)):
                 raise ValidationError(_('Cumulative negative corrections exceed the original credited amount.'))
         self._transition(dict(state='approved', reviewed_by=self.env.uid, reviewed_at=fields.Datetime.now(),
             approved_by=self.env.uid, approved_at=fields.Datetime.now(), adjustment_earning_date=production_today(self)))

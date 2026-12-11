@@ -83,7 +83,11 @@ class TestEarningsAdjustment(FinancialCase):
         earning = self.earning()
         self.approve(self.generate())
         self.approve_adjustment(self.adjustment(earning,amount=-10,adjustment_type='historical_earnings_correction',external_reference='Authorized error correction'))
+        other = self.another_worker()
+        entry = self.submit(self.bundle(opened=True),100,worker=other).with_user(self.users['manager'])
+        self.review(entry,100)
         sheet = self.generate(sheet_type='supplementary')
+        self.assertEqual(sheet.total_earnings,240)
         with self.assertRaises(ValidationError):
             sheet.action_submit(self.users['supervisor'].id)
         self.assertEqual(sheet.state,'draft')

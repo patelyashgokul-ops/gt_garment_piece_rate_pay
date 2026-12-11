@@ -1,6 +1,88 @@
-# Garment Piece-Rate Pay - Phase 3
+# Garment Piece-Rate Pay - Phase 4
 
-Golok Technology | Odoo 20 Community | 20.0.3.0.0 | OPL-1 | USD 179
+Golok Technology | Odoo 20 Community | 20.0.4.0.0 | OPL-1 | USD 179
+
+Phase 4 adds earnings sheets, whole-source reservations, confidential production
+review, independent financial approval, corrections and an internal dispute desk.
+Verification outcomes are recorded in `.test/PHASE4_REPORT.md`; earlier phase
+reports remain historical evidence. This document does not declare publication
+readiness for the complete six-phase application.
+
+Payroll officers use Earnings > Generate Earnings Sheet to preview and prepare
+daily, weekly, monthly or custom inclusive periods. Weeks run Monday through
+Sunday. Defaults use the authenticated user's configured timezone, falling back
+to UTC, as in the production workflows; a client timezone override cannot change
+financial eligibility. Selection uses immutable earning dates, with today as an
+upper bound. Historical work dates continue to select historical rates. Archived
+or disabled workers retain their earned amounts. Explicit worker and historical
+production-line filters are preserved on the sheet.
+
+Preview does not reserve sources. Generation revalidates them and records actual
+counts, exclusions and amounts. The company/request-token unique constraint makes
+normalized request retries idempotent and rejects conflicting token reuse.
+PostgreSQL partial unique indexes on each source where allocation state is
+`reserved` or `approved` prevent duplicate claims. Released allocations remain
+in the audit trail. Index initialization is idempotent; existing conflicting
+history stops an upgrade for investigation and is never silently deleted.
+
+All financial mutations first acquire the same sorted company revision guard
+used by Phases 2 and 3. That guard serializes source claims, sheet revisions,
+review, release, correction limits and dispute resolution. Stale repeatable-read
+transactions reach Odoo's normal serialization retry boundary. Business methods
+do not commit partial transactions or catch database integrity errors. Private
+generated-record methods elevate only server-built values after role, company
+and source access checks; caller-controlled context flags grant no privilege.
+
+A payroll officer submits a draft to an assigned production reviewer. Supervisors
+use Production > Earnings Production Reviews: operational quantities, names and
+source dates are available, while financial models and financial reference fields
+remain protected. A manager can approve only the exact confirmed revision and
+must differ from both submitter and reviewer, including users with overlapping
+roles. Approval preserves a canonical JSON snapshot and SHA-256 integrity hash;
+this is an integrity check, not a digital signature or legal certification.
+Approved sheets, lines, allocations and adjustments cannot be edited, reset,
+cancelled, deleted or copied through ordinary ORM/import/RPC operations.
+
+Draft refresh can add eligible sources or release selected reservations with a
+reason. Returns preserve reservations and review history and increment revision.
+Cancellation before approval releases reservations atomically and preserves the
+cancelled document. Prior unallocated earnings require explicit inclusion and
+remain separately identified. Supplementary sheets can reference an approved
+original while selecting only additional unallocated sources.
+
+Adjustments require a documented entitlement/correction case, source or private
+evidence, calculation basis and independent manager approval. Financial eligibility
+is the actual approval business date. Negative amounts are restricted to documented
+historical calculation corrections with an authorized process reference, cannot
+exceed the original credited amount cumulatively, and cannot create a negative
+worker total or be offset against another worker's positive earnings. These are
+financial corrections, not automatic wage deductions. Inspected cross-worker
+rework can receive a separate compensation adjustment for the rework worker while
+the original worker's standard credit remains unchanged. Adjustment approval,
+inclusion in an approved sheet, and a documented external compensation resolution
+remain distinguishable records; none proves payment.
+
+The dispute desk preserves original worker statements and confirmed operational
+evidence. Resolution through an adjustment requires an approved linked adjustment,
+and external handling requires a reference. Financial dispute resolution does not
+automatically restate historical quality statistics. Directly contested financial
+sources must be excluded or investigated before submission/approval. Other relevant
+unresolved items require an explicit manager partial-approval reason and remain
+in an immutable excluded-item snapshot, available for later resolution. Partial
+approval never waives remaining worker compensation or resolves unrelated cases.
+
+Financial documents and attachments are restricted to financial roles in enabled
+companies. Evidence cannot be shared publicly or reassigned to another thread;
+notifications are limited to authorized users. Activities contain no earnings
+amounts. Browser/CSS/responsive rendering is unverified: UI contracts are verified
+through the real ORM, restricted-user views, metadata, onchanges and form tests.
+No Computer Use is permitted by the project preference.
+
+Approval is a payroll-ready piece-earnings entitlement document. It is not proof
+of salary payment, statutory payroll compliance or accounting settlement. Final
+PDF statements, payroll CSV export and dashboards remain Phase 5 work. There are
+no payslips, journal entries, bank files, statutory deductions, wage payments,
+public worker portals, release ZIPs or store description pages in Phase 4.
 
 Phase 2 adds production bundles, independent operation capacities, immutable
 production evidence, a keyboard-input barcode scan station, audited voiding and

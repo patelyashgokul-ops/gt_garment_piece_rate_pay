@@ -5,6 +5,8 @@ serialization failure starts a new transaction, matching Odoo's retry boundary.
 No workflow catches database errors or commits partial business operations.
 """
 import json
+import subprocess
+import sys
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from threading import Barrier
@@ -13,6 +15,7 @@ from psycopg2.errors import SerializationFailure
 from odoo import api, Command, SUPERUSER_ID
 from odoo.exceptions import UserError
 from odoo.tests import TransactionCase, new_test_user, tagged
+from odoo.tools import config
 from ..models.bundle import production_today
 
 
@@ -82,44 +85,35 @@ class TestSettlementConcurrency(TransactionCase):
                 first = dict(base,user=users['manager'].id,action='dispute',dispute=dispute.id)
                 second = dict(first)
             cr.commit()
-        barrier = Barrier(2)
-
-        def execute(payload):
-            retries = 0
-            for attempt in range(5):
-                try:
-                    with self.env.registry.cursor() as cursor:
-                        cursor.execute("SET LOCAL lock_timeout='25s'")
-                        cursor.execute("SELECT pg_backend_pid(),current_setting('transaction_isolation')")
-                        backend, isolation = cursor.fetchone()
-                        self.assertEqual(isolation,'repeatable read')
-                        service = api.Environment(cursor,payload['user'],{'allowed_company_ids':[payload['company']]})
-                        if attempt == 0:
-                            barrier.wait(timeout=30)
-                        action = payload['action']
-                        if action == 'generate':
-                            record = service['gt.gpr.sheet'].generate_sheet(payload['scope'],payload['token'])
-                        elif action == 'adjustment':
-                            record = service['gt.gpr.adjustment'].browse(payload['adjustment'])
-                            record.action_approve()
-                        elif action == 'dispute':
-                            record = service['gt.gpr.earnings.dispute'].browse(payload['dispute'])
-                            record.action_resolve('no_financial_change','Reviewed under concurrent request')
-                        else:
-                            record = service['gt.gpr.sheet'].browse(payload['sheet'])
-                            if action == 'cancel': record.action_cancel('Concurrent cancellation')
-                            elif action == 'refresh': record.action_refresh()
-                            else: record.action_approve()
-                        cursor.commit()
-                    return dict(status='ok',id=record.id,backend=backend,retries=retries)
-                except SerializationFailure:
-                    retries += 1
-                except UserError:
-                    return dict(status='rejected',backend=backend,retries=retries)
-            raise AssertionError('Serialization retry budget exhausted')
-
-        with ThreadPoolExecutor(2) as pool:
-            results = list(pool.map(execute,(first,second)))
+        root=Path(__file__).resolve().parents[1]
+        evidence=root/'.test'
+        processes=[]
+        try:
+            for index,payload in enumerate((first,second)):
+                command=[sys.executable,str(evidence/'financial_worker.py'),'--source',str(root.parents[1]/'odoo-20.0'),
+                    '--config',config['config'],'--database',self.cr.dbname,'--data',str(evidence/'data'),
+                    '--log',str(evidence/f'p4_race_{scenario}_{token}_{index}.log'),'--payload',json.dumps(payload)]
+                processes.append(subprocess.Popen(command,stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True,encoding='utf-8'))
+            def ready(process):
+                for line in process.stdout:
+                    if line.startswith('GPR_READY '): return json.loads(line[10:])
+                raise AssertionError('Race contender failed: '+process.stderr.read()[-1500:])
+            with ThreadPoolExecutor(2) as pool:
+                states=list(pool.map(ready,processes))
+            self.assertNotEqual(states[0]['backend'],states[1]['backend'])
+            for process in processes:
+                process.stdin.write('GO\n')
+                process.stdin.flush()
+            results=[]
+            for process in processes:
+                out,err=process.communicate(timeout=180)
+                self.assertEqual(process.returncode,0,err[-1500:])
+                results.append(json.loads(next(line[11:] for line in out.splitlines() if line.startswith('GPR_RESULT '))))
+        finally:
+            for process in processes:
+                if process.poll() is None:
+                    process.kill()
+                    process.wait()
         self.assertNotEqual(results[0]['backend'],results[1]['backend'])
         with self.env.registry.cursor() as cr:
             env = api.Environment(cr,users['manager'].id,{'allowed_company_ids':company.ids})

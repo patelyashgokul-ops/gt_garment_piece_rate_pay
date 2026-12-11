@@ -69,6 +69,18 @@ class TestEarningsSheet(FinancialCase):
         self.assertEqual(service.search_count([]), before)
         self.assertEqual(self.env['gt.gpr.earning.allocation'].search_count([]), before_alloc)
 
+    def test_stale_preview_reports_actual_generation(self):
+        self.earning()
+        other = self.another_worker()
+        entry = self.submit(self.bundle(opened=True),100,worker=other).with_user(self.users['manager'])
+        self.review(entry,100)
+        preview = self.as_role('gt.gpr.sheet','payroll').preview(self.scope())
+        self.generate(worker_ids=self.worker.ids)
+        actual = self.generate()
+        self.assertEqual(preview['estimated_total_earnings'],500)
+        self.assertEqual(actual.total_earnings,250)
+        self.assertIn('"reserved_excluded":1',actual.generation_result)
+
     def test_RF01_RF02_RF03_RF06_refresh(self):
         entry = self.production()
         self.review(entry, 40)

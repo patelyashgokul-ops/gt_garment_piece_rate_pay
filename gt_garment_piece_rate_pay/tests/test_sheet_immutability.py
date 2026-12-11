@@ -31,6 +31,7 @@ class TestSheetImmutability(FinancialCase):
         self.employee.name = 'Changed employee name'
         self.product.name = 'Changed garment description'
         self.worker.production_line_id = False
+        self.approved(date_end=False,product_id=self.product.id,rate_amount=99)
         self.assertEqual(sheet._snapshot(), before)
         self.assertNotEqual(sheet.line_ids.worker_name_snapshot, self.worker.name)
 

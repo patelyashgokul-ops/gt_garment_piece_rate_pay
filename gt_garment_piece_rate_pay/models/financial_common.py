@@ -25,6 +25,14 @@ def amount(value):
     return format(Decimal(str(value or 0)).normalize(), 'f')
 
 
+def check_monetary_grouping(record, domain, groupby, aggregates):
+    monetary = any(spec.split(':')[0] in record._fields and record._fields[spec.split(':')[0]].type == 'monetary'
+        and spec.split(':')[-1] not in ('count','count_distinct') for spec in aggregates)
+    if monetary and not {'company_id','currency_id'}.intersection(groupby):
+        if len(record._read_group(domain, ['currency_id'], ['__count'])) > 1:
+            raise ValidationError(_('Group financial totals by company or currency.'))
+
+
 def text_required(value):
     if not isinstance(value, str) or not value.strip():
         raise ValidationError(_('A documented reason is required.'))

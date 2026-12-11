@@ -37,6 +37,13 @@
           <field name="state" widget="statusbar" />
         </header>
         <sheet>
+          <div class="oe_button_box" name="button_box">
+            <button name="action_view_earnings" type="object" string="Standard Sources" icon="fa-list" class="oe_stat_button" />
+            <button name="action_view_adjustments" type="object" string="Adjustments" icon="fa-list" class="oe_stat_button" />
+            <button name="action_view_disputes" type="object" string="Disputes" icon="fa-list" class="oe_stat_button" />
+            <button name="action_view_prior" type="object" string="Prior-period Sources" icon="fa-list" class="oe_stat_button" />
+            <button name="action_view_supplementary" type="object" string="Supplementary Sheets" icon="fa-list" class="oe_stat_button" />
+          </div>
           <div class="alert alert-info">Approved piece earnings are payroll-ready entitlements. Approval is not proof of payment, payroll compliance or accounting settlement.</div>
           <group>
             <field name="name" readonly="1" />
@@ -113,6 +120,7 @@
                 <field name="prior_period_entry_count" />
                 <field name="prior_period_earnings" />
               </group>
+              <field name="prior_allocation_ids" />
             </page>
             <page string="Exceptions">
               <field name="exception_snapshot" />

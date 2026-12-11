@@ -6,6 +6,16 @@ from .financial_common import FinancialCase
 
 
 class TestLateEarnings(FinancialCase):
+    def test_new_acceptance_preserves_original_approval(self):
+        entry = self.production()
+        self.review(entry,40)
+        original = self.approve(self.generate())
+        snapshot = original.approval_snapshot
+        self.review(entry,60)
+        late = self.generate(sheet_type='supplementary',original_sheet_id=original.id)
+        self.assertEqual(late.total_earnings,150)
+        self.assertEqual(original.total_earnings,100)
+        self.assertEqual(original.approval_snapshot,snapshot)
     def test_LE01_late_acceptance_date(self):
         earning = self.earning()
         self.assertNotEqual(earning.earning_date, earning.work_date)
