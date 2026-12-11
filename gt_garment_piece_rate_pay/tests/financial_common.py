@@ -5,6 +5,13 @@ from ..models.bundle import production_today
 
 
 class FinancialCase(QualityCase):
+    def production(self, qty=100, rate=True, **rate_values):
+        if rate:
+            self.approved(date_end=False, **rate_values)
+        bundle = self.bundle(opened=True, quantity=qty, production_date=self.day)
+        return self.submit(bundle, qty, role='manager', work_date=self.day,
+            backdating_reason='Documented historical production fixture')
+
     def earning(self, qty=100, **values):
         entry = self.production(qty=qty, **values)
         self.review(entry, qty)

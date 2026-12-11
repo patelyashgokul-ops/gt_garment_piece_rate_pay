@@ -1,0 +1,84 @@
+from odoo import Command
+from odoo.exceptions import AccessError, ValidationError
+from .financial_common import FinancialCase
+
+
+class TestFinancialSecurity(FinancialCase):
+    def test_SEC01_SEC02_SEC03_model_confidentiality(self):
+        self.earning()
+        sheet = self.generate()
+        for role in ('operator','supervisor','quality'):
+            for model in ('gt.gpr.sheet','gt.gpr.sheet.line','gt.gpr.earning.allocation','gt.gpr.adjustment','gt.gpr.earnings.dispute'):
+                service = self.as_role(model,role)
+                with self.assertRaises(AccessError):
+                    service.search([])
+            with self.assertRaises(AccessError):
+                sheet.with_user(self.users[role]).export_data(['total_earnings'])
+
+    def test_AP02_SEC04_payroll_cannot_approve(self):
+        self.earning()
+        sheet = self.reviewed(self.generate()).with_user(self.users['payroll'])
+        with self.assertRaises(AccessError):
+            sheet.action_approve()
+        with self.assertRaises(AccessError):
+            sheet.with_user(self.users['operator']).action_submit()
+
+    def test_SEC05_SEC06_SEC07_SEC08_forged_writes(self):
+        earning = self.earning()
+        for model in ('gt.gpr.sheet','gt.gpr.sheet.line','gt.gpr.earning.allocation','gt.gpr.sheet.review'):
+            with self.assertRaises(AccessError):
+                self.as_role(model,'manager').with_context(gpr_internal=True,default_state='approved',sudo=True).create({})
+        with self.assertRaises(AccessError):
+            self.adjustment(earning,approved_by=self.users['manager'].id)
+        with self.assertRaises(AccessError):
+            self.dispute(earning,resolved_at='2026-01-01')
+        with self.assertRaises(AccessError):
+            earning.write({'allocation_status':'available'})
+
+    def test_SEC_company_isolation(self):
+        self.earning()
+        sheet = self.generate()
+        other = sheet.with_user(self.other_manager).with_context(allowed_company_ids=self.other_company.ids)
+        with self.assertRaises(AccessError):
+            other.read(['total_earnings'])
+        with self.assertRaises(AccessError):
+            other.action_approve()
+        with self.assertRaises(AccessError):
+            self.generate(company_id=self.other_company.id)
+
+    def test_SEC_attachment_confidentiality(self):
+        earning = self.earning()
+        adjustment = self.adjustment(earning)
+        attachment = self.as_role('ir.attachment','payroll').create(dict(name='Private compensation basis',raw=b'financial evidence',res_model=adjustment._name,res_id=adjustment.id))
+        adjustment.write({'evidence_attachment_ids':[Command.link(attachment.id)]})
+        for role in ('operator','supervisor','quality'):
+            with self.assertRaises(AccessError):
+                attachment.with_user(self.users[role]).read(['raw'])
+        with self.assertRaises(AccessError):
+            attachment.write({'public':True})
+        with self.assertRaises(AccessError):
+            attachment.write({'res_model':'gt.gpr.sheet','res_id':1})
+        with self.assertRaises(AccessError):
+            adjustment.message_subscribe(self.users['supervisor'].partner_id.ids)
+        with self.assertRaises(AccessError):
+            adjustment.message_post(body='Confidential',partner_ids=self.users['supervisor'].partner_id.ids)
+
+    def test_backend_ui_contracts(self):
+        for model in ('gt.gpr.sheet','gt.gpr.adjustment','gt.gpr.earnings.dispute'):
+            service=self.as_role(model,'payroll')
+            for kind in ('list','form','search'):
+                self.assertIn('<'+kind,service.get_view(view_type=kind)['arch'])
+            metadata=service.fields_get(['company_id','currency_id'])
+            self.assertTrue(metadata['company_id']['required'])
+        metadata=self.as_role('gt.gpr.sheet','payroll').fields_get(['total_earnings','currency_id'])
+        self.assertEqual(metadata['total_earnings']['type'],'monetary')
+        self.assertEqual(metadata['total_earnings']['currency_field'],'currency_id')
+        model=self.env.ref('gt_garment_piece_rate_pay.action_sheet_review').res_model
+        self.assertEqual(model,'gt.gpr.sheet.review')
+
+    def test_wizard_forged_target(self):
+        self.earning()
+        sheet=self.generate()
+        with self.assertRaises((AccessError,ValidationError)), self.cr.savepoint():
+            wizard=self.as_role('gt.gpr.sheet.cancel.wizard','payroll').create(dict(sheet_id=sheet.id,company_id=self.other_company.id,cancellation_reason='Forged company'))
+            wizard.action_cancel()

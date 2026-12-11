@@ -1,0 +1,105 @@
+<odoo>
+  <record id="view_earnings_adjustment_list" model="ir.ui.view">
+    <field name="name">view_earnings_adjustment_list</field>
+    <field name="model">gt.gpr.adjustment</field>
+    <field name="arch" type="xml">
+      <list create="true" edit="false" delete="false">
+        <field name="name" />
+        <field name="worker_id" />
+        <field name="adjustment_type" />
+        <field name="original_earning_id" />
+        <field name="adjustment_earning_date" />
+        <field name="amount" />
+        <field name="state" />
+        <field name="allocation_status" />
+        <field name="company_id" />
+        <field name="currency_id" />
+      </list>
+    </field>
+  </record>
+  <record id="view_earnings_adjustment_form" model="ir.ui.view">
+    <field name="name">view_earnings_adjustment_form</field>
+    <field name="model">gt.gpr.adjustment</field>
+    <field name="arch" type="xml">
+      <form create="true" edit="true" delete="false" duplicate="false">
+        <header>
+          <button name="action_submit" type="object" string="Submit" invisible="state != 'draft'" />
+          <button name="action_approve" type="object" string="Approve Compensation" groups="gt_garment_piece_rate_pay.group_manager" invisible="state != 'submitted'" />
+          <button name="action_open_decision" type="object" string="Reject or Cancel" invisible="state not in ('draft', 'submitted')" />
+          <field name="state" widget="statusbar" />
+        </header>
+        <sheet>
+          <div class="alert alert-info">Approved piece earnings are payroll-ready entitlements. Approval is not proof of payment, payroll compliance or accounting settlement.</div>
+          <group>
+            <field name="name" />
+            <field name="company_id" />
+            <field name="currency_id" />
+          </group>
+          <notebook>
+            <page string="Financial Inputs">
+              <group>
+                <field name="worker_id" readonly="state != 'draft'" />
+                <field name="adjustment_type" readonly="state != 'draft'" />
+                <field name="amount" readonly="state != 'draft'" />
+                <field name="calculation_basis" readonly="state != 'draft'" />
+                <field name="reason" readonly="state != 'draft'" />
+                <field name="correction_case_reference" readonly="state != 'draft'" />
+                <field name="external_reference" readonly="state != 'draft'" />
+              </group>
+            </page>
+            <page string="Source Evidence">
+              <group>
+                <field name="original_earning_id" readonly="state != 'draft'" />
+                <field name="original_sheet_id" readonly="state != 'draft'" />
+                <field name="original_sheet_line_id" readonly="state != 'draft'" />
+                <field name="work_entry_id" readonly="state != 'draft'" />
+                <field name="rework_id" readonly="state != 'draft'" />
+                <field name="exception_id" readonly="state != 'draft'" />
+                <field name="dispute_id" readonly="state != 'draft'" />
+                <field name="evidence_attachment_ids" readonly="state != 'draft'" />
+              </group>
+            </page>
+            <page string="Approval and Allocation">
+              <group>
+                <field name="requested_by" />
+                <field name="requested_at" />
+                <field name="submitted_by" />
+                <field name="reviewed_by" />
+                <field name="reviewed_at" />
+                <field name="approved_by" />
+                <field name="approved_at" />
+                <field name="adjustment_earning_date" />
+                <field name="rejected_by" />
+                <field name="rejected_at" />
+                <field name="rejection_reason" />
+                <field name="allocation_status" />
+                <field name="allocation_ids" />
+              </group>
+            </page>
+          </notebook>
+        </sheet>
+        <chatter />
+      </form>
+    </field>
+  </record>
+  <record id="view_earnings_adjustment_search" model="ir.ui.view">
+    <field name="name">view_earnings_adjustment_search</field>
+    <field name="model">gt.gpr.adjustment</field>
+    <field name="arch" type="xml">
+      <search>
+        <field name="company_id" />
+        <field name="worker_id" />
+        <filter name="approved" string="Approved" domain="[('state','=','approved')]" />
+        <filter name="submitted" string="Awaiting Approval" domain="[('state','=','submitted')]" />
+        <filter name="available" string="Available" domain="[('state','=','approved'),('allocation_status','=','available')]" />
+        <filter name="reserved" string="Reserved" domain="[('state','=','approved'),('allocation_status','=','reserved')]" />
+        <filter name="included_in_approved_sheet" string="Included In Approved Sheet" domain="[('state','=','approved'),('allocation_status','=','included_in_approved_sheet')]" />
+      </search>
+    </field>
+  </record>
+  <record id="action_earnings_adjustment" model="ir.actions.act_window">
+    <field name="name">Financial Adjustments</field>
+    <field name="res_model">gt.gpr.adjustment</field>
+    <field name="view_mode">list,form</field>
+  </record>
+</odoo>

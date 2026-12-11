@@ -1,0 +1,96 @@
+<odoo>
+  <record id="view_earnings_dispute_list" model="ir.ui.view">
+    <field name="name">view_earnings_dispute_list</field>
+    <field name="model">gt.gpr.earnings.dispute</field>
+    <field name="arch" type="xml">
+      <list create="true" edit="false" delete="false">
+        <field name="name" />
+        <field name="worker_id" />
+        <field name="dispute_type" />
+        <field name="reported_date" />
+        <field name="earning_entry_id" />
+        <field name="responsible_id" />
+        <field name="state" />
+        <field name="company_id" />
+        <field name="currency_id" />
+      </list>
+    </field>
+  </record>
+  <record id="view_earnings_dispute_form" model="ir.ui.view">
+    <field name="name">view_earnings_dispute_form</field>
+    <field name="model">gt.gpr.earnings.dispute</field>
+    <field name="arch" type="xml">
+      <form create="true" edit="true" delete="false" duplicate="false">
+        <header>
+          <button name="action_start_investigation" type="object" string="Investigate" invisible="state not in ('open','in_review')" />
+          <button name="action_open_resolution" type="object" string="Resolve or Reject" groups="gt_garment_piece_rate_pay.group_manager" invisible="state not in ('open','in_review')" />
+          <field name="state" widget="statusbar" />
+        </header>
+        <sheet>
+          <div class="alert alert-info">Approved piece earnings are payroll-ready entitlements. Approval is not proof of payment, payroll compliance or accounting settlement.</div>
+          <group>
+            <field name="name" />
+            <field name="company_id" />
+            <field name="currency_id" />
+          </group>
+          <notebook>
+            <page string="Worker Statement">
+              <group>
+                <field name="worker_id" readonly="id != False" />
+                <field name="dispute_type" readonly="id != False" />
+                <field name="worker_statement" readonly="id != False" />
+                <field name="description" readonly="id != False" />
+                <field name="disputed_quantity" readonly="id != False" />
+                <field name="disputed_amount" readonly="id != False" />
+              </group>
+            </page>
+            <page string="Original Evidence">
+              <group>
+                <field name="earning_entry_id" readonly="id != False" />
+                <field name="sheet_id" readonly="id != False" />
+                <field name="sheet_line_id" readonly="id != False" />
+                <field name="work_entry_id" readonly="id != False" />
+                <field name="quality_review_id" readonly="id != False" />
+                <field name="rework_id" readonly="id != False" />
+                <field name="exception_id" readonly="id != False" />
+                <field name="evidence_attachment_ids" />
+              </group>
+            </page>
+            <page string="Investigation">
+              <field name="responsible_id" />
+              <field name="investigation_notes" />
+            </page>
+            <page string="Resolution">
+              <field name="resolution_type" />
+              <field name="resolution_notes" />
+              <field name="adjustment_ids" />
+              <field name="external_resolution_reference" />
+              <field name="resolved_by" />
+              <field name="resolved_at" />
+              <field name="reported_date" />
+              <field name="reported_by" />
+            </page>
+          </notebook>
+        </sheet>
+        <chatter />
+      </form>
+    </field>
+  </record>
+  <record id="view_earnings_dispute_search" model="ir.ui.view">
+    <field name="name">view_earnings_dispute_search</field>
+    <field name="model">gt.gpr.earnings.dispute</field>
+    <field name="arch" type="xml">
+      <search>
+        <field name="company_id" />
+        <field name="worker_id" />
+        <filter name="open" string="Open" domain="[('state','=','open')]" />
+        <filter name="in_review" string="In Review" domain="[('state','=','in_review')]" />
+      </search>
+    </field>
+  </record>
+  <record id="action_earnings_dispute" model="ir.actions.act_window">
+    <field name="name">Earnings Disputes</field>
+    <field name="res_model">gt.gpr.earnings.dispute</field>
+    <field name="view_mode">list,form</field>
+  </record>
+</odoo>

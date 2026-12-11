@@ -83,3 +83,16 @@ class FinancialEvidence(models.AbstractModel):
         kwargs['subtype_xmlid'] = 'mail.mt_note'
         return super().message_post(**kwargs)
 
+    def message_notify(self, **kwargs):
+        raise AccessError(_('Use internal notes on the authorized financial record.'))
+
+    @api.model
+    def _read_group(self, domain, groupby=(), aggregates=(), having=(), offset=0, limit=None, order=None):
+        monetary = any(spec.split(':')[0] in self._fields and self._fields[spec.split(':')[0]].type == 'monetary'
+            and spec.split(':')[-1] not in ('count', 'count_distinct') for spec in aggregates)
+        if monetary and not {'company_id', 'currency_id'}.intersection(groupby):
+            currencies = super()._read_group(domain, groupby=['currency_id'], aggregates=['__count'])
+            if len(currencies) > 1:
+                raise ValidationError(_('Group financial totals by company or currency.'))
+        return super()._read_group(domain, groupby, aggregates, having, offset, limit, order)
+

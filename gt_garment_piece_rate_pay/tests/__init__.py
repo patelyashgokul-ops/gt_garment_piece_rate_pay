@@ -20,3 +20,13 @@ from . import test_quality_security
 from . import test_quality_concurrency
 from . import test_earnings_concurrency
 from . import test_quality_performance
+from . import test_earnings_sheet
+from . import test_earnings_periods
+from . import test_earnings_allocation
+from . import test_sheet_review
+from . import test_sheet_approval
+from . import test_sheet_immutability
+from . import test_earnings_adjustment
+from . import test_earnings_dispute
+from . import test_late_earnings
+from . import test_financial_security

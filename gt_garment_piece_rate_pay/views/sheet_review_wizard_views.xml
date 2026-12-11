@@ -1,0 +1,43 @@
+<odoo>
+  <record id="view_p4_review_wizard" model="ir.ui.view">
+    <field name="name">view_p4_review_wizard</field>
+    <field name="model">gt.gpr.sheet.review.wizard</field>
+    <field name="arch" type="xml">
+      <form>
+        <group>
+          <field name="review_id" />
+          <field name="company_id" />
+          <field name="review_notes" />
+          <field name="return_to_draft" />
+        </group>
+        <footer>
+          <button name="action_review" type="object" string="Record Review" class="btn-primary" />
+          <button special="cancel" string="Close" />
+        </footer>
+      </form>
+    </field>
+  </record>
+  <record id="action_p4_review_wizard" model="ir.actions.act_window">
+    <field name="name">Record Review</field>
+    <field name="res_model">gt.gpr.sheet.review.wizard</field>
+    <field name="view_mode">form</field>
+    <field name="target">new</field>
+  </record>
+  <record id="view_p4_approve_wizard" model="ir.ui.view">
+    <field name="name">view_p4_approve_wizard</field>
+    <field name="model">gt.gpr.sheet.approve.wizard</field>
+    <field name="arch" type="xml">
+      <form>
+        <group>
+          <field name="sheet_id" />
+          <field name="company_id" />
+          <field name="partial_reason" />
+        </group>
+        <footer>
+          <button name="action_approve" type="object" string="Approve Piece Earnings" />
+          <button special="cancel" string="Close" />
+        </footer>
+      </form>
+    </field>
+  </record>
+</odoo>

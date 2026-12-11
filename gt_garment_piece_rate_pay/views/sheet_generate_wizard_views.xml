@@ -1,0 +1,47 @@
+<odoo>
+  <record id="view_p4_generate_wizard" model="ir.ui.view">
+    <field name="name">view_p4_generate_wizard</field>
+    <field name="model">gt.gpr.sheet.generate.wizard</field>
+    <field name="arch" type="xml">
+      <form>
+        <group>
+          <field name="company_id" />
+          <field name="period_type" />
+          <field name="date_start" />
+          <field name="date_end" />
+          <field name="worker_ids" />
+          <field name="production_line_ids" />
+          <field name="include_prior_unallocated" />
+          <field name="include_approved_adjustments" />
+          <field name="sheet_type" />
+          <field name="original_sheet_id" />
+        </group>
+        <div class="alert alert-info">Preview does not reserve sources. Generation revalidates availability; actual counts and totals appear on the generated sheet.</div>
+        <group>
+          <field name="candidate_worker_count" readonly="1" />
+          <field name="candidate_earning_count" readonly="1" />
+          <field name="candidate_adjustment_count" readonly="1" />
+          <field name="reserved_source_count" readonly="1" />
+          <field name="approved_source_count" readonly="1" />
+          <field name="prior_period_entry_count" readonly="1" />
+          <field name="unresolved_exception_count" readonly="1" />
+          <field name="estimated_standard_earnings" readonly="1" />
+          <field name="estimated_adjustment_amount" readonly="1" />
+          <field name="estimated_total_earnings" readonly="1" />
+          <field name="currency_id" readonly="1" />
+          <field name="request_token" readonly="1" />
+        </group>
+        <footer>
+          <button name="action_generate" type="object" string="Generate Sheet" class="btn-primary" />
+          <button special="cancel" string="Close" />
+        </footer>
+      </form>
+    </field>
+  </record>
+  <record id="action_p4_generate_wizard" model="ir.actions.act_window">
+    <field name="name">Generate Sheet</field>
+    <field name="res_model">gt.gpr.sheet.generate.wizard</field>
+    <field name="view_mode">form</field>
+    <field name="target">new</field>
+  </record>
+</odoo>

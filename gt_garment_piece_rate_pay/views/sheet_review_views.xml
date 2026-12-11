@@ -1,0 +1,70 @@
+<odoo>
+  <record id="view_sheet_review_list" model="ir.ui.view">
+    <field name="name">view_sheet_review_list</field>
+    <field name="model">gt.gpr.sheet.review</field>
+    <field name="arch" type="xml">
+      <list create="false" edit="false" delete="false">
+        <field name="name" />
+        <field name="review_reference" />
+        <field name="revision_number" />
+        <field name="assigned_reviewer_id" />
+        <field name="worker_count" />
+        <field name="accepted_operation_quantity" />
+        <field name="production_source_count" />
+        <field name="state" />
+        <field name="company_id" />
+      </list>
+    </field>
+  </record>
+  <record id="view_sheet_review_form" model="ir.ui.view">
+    <field name="name">view_sheet_review_form</field>
+    <field name="model">gt.gpr.sheet.review</field>
+    <field name="arch" type="xml">
+      <form create="false" edit="false" delete="false" duplicate="false">
+        <header>
+          <button name="action_open_review" type="object" string="Review Production" invisible="state != 'pending'" />
+          <field name="state" widget="statusbar" />
+        </header>
+        <sheet>
+          <div class="alert alert-info">Approved piece earnings are payroll-ready entitlements. Approval is not proof of payment, payroll compliance or accounting settlement.</div>
+          <group>
+            <field name="name" />
+            <field name="company_id" />
+          </group>
+          <notebook>
+            <page string="Production Evidence">
+              <field name="review_reference" />
+              <field name="revision_number" />
+              <field name="worker_count" />
+              <field name="accepted_operation_quantity" />
+              <field name="production_source_count" />
+              <field name="operational_exception_count" />
+              <field name="operational_review_lines" />
+            </page>
+            <page string="Review Decision">
+              <field name="assigned_reviewer_id" />
+              <field name="reviewed_by" />
+              <field name="reviewed_at" />
+              <field name="review_result" />
+              <field name="review_notes" />
+            </page>
+          </notebook>
+        </sheet>
+      </form>
+    </field>
+  </record>
+  <record id="view_sheet_review_search" model="ir.ui.view">
+    <field name="name">view_sheet_review_search</field>
+    <field name="model">gt.gpr.sheet.review</field>
+    <field name="arch" type="xml">
+      <search>
+        <field name="company_id" />
+      </search>
+    </field>
+  </record>
+  <record id="action_sheet_review" model="ir.actions.act_window">
+    <field name="name">Earnings Production Reviews</field>
+    <field name="res_model">gt.gpr.sheet.review</field>
+    <field name="view_mode">list,form</field>
+  </record>
+</odoo>
