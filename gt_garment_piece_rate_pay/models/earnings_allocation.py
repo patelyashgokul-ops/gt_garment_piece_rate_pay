@@ -39,6 +39,7 @@ class EarningAllocation(models.Model):
     state = fields.Selection([(s, s.title()) for s in ('reserved', 'approved', 'released')], required=True, index=True)
     _source_check = models.Constraint("CHECK((source_type='standard_earning' AND earning_entry_id IS NOT NULL AND adjustment_id IS NULL) OR (source_type='financial_adjustment' AND adjustment_id IS NOT NULL AND earning_entry_id IS NULL))", 'Exactly one matching source is required.')
 
+    @api.private
     def init(self):
         # Idempotent partial indexes preserve released history. Existing conflicts
         # deliberately stop upgrade; historical records are never deleted.

@@ -246,16 +246,17 @@ UI verification uses server-side view processing and role-specific metadata,
 actions, menus, domains, permissions and currency contracts. No Computer Use is
 permitted; visual CSS/responsive/browser rendering remains unobserved.
 
-## Remaining phases
+## Retained Phase 2 architecture
 
 Quality acceptance, linked rework, earnings snapshots and ledger generation,
-sheets, adjustments and payroll export remain deferred. Phase 2 extends the rate
+sheets and adjustments are now implemented through Phase 4. Payroll export remains
+deferred. Phase 2 extends the rate
 retirement reference hook to valid production work dates and uses the same company
 guard when recording production. The hook conservatively protects all matching
 recorded work within the agreement scope and original effective range.
 
-No store description page or ZIP packaging is included. This is a Phase 2 addon,
-not a publication-ready complete six-phase application.
+No store description page or ZIP packaging is included. The complete six-phase
+application is not declared publication-ready.
 
 
 ## Phase 3 quality and earnings engine
@@ -339,6 +340,8 @@ transactions. Computer Use is prohibited by project preference. Browser renderin
 CSS and responsive visual appearance are unobserved. Executed results, actual
 volume measurements and acceptance traceability are recorded in `.test/`.
 
-Phase 4 will add earnings sheets, approval, allocations, settlements and separate
-auditable corrections/compensation. Phase 3 creates no payslips, accounting entries,
-stock moves, deductions, final statements, payroll exports or release packages.
+Phase 4 adds earnings sheets, approval, allocations and separate auditable
+corrections/compensation as described above. Payslips, accounting entries, stock
+moves, automatic deductions and salary settlement are outside scope. Final
+statements and payroll exports remain deferred to Phase 5; release packages are
+not created in Phase 4.
