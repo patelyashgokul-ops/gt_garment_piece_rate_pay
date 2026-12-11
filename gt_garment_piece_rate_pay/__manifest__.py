@@ -8,7 +8,7 @@
     'price': 179,
     'currency': 'USD',
     'depends': ['base', 'mail', 'web', 'hr', 'mrp'],
-    'demo_url': 'mailto:patelyash.gokul@gmail.com?subject=Schedule%20Demo%20-%20Garment%20Piece-Rate%20Pay',
+    'live_test_url': 'mailto:patelyash.gokul@gmail.com?subject=Schedule%20Demo%20-%20Garment%20Piece-Rate%20Pay',
     'data': [
         'security/security.xml', 'security/ir.access.csv',
         'data/sequences.xml',

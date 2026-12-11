@@ -11,6 +11,7 @@ class TestMasterConfiguration(GPRCase):
         module = self.env['ir.module.module'].search([('name','=','gt_garment_piece_rate_pay')])
         self.assertEqual(module.state, 'installed')
         self.assertEqual(module.installed_version, '20.0.1.0.0')
+        self.assertEqual(module.url,'mailto:patelyash.gokul@gmail.com?subject=Schedule%20Demo%20-%20Garment%20Piece-Rate%20Pay')
 
     def test_t02_valid_operation(self):
         rec = self.as_role('gt.gpr.operation','manager').create({'name':' Ironing ', 'code':' iron ', 'barcode':' iron-scan '})
