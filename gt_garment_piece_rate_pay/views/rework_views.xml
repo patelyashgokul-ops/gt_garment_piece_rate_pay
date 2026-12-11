@@ -24,9 +24,9 @@
     <field name="arch" type="xml">
       <form create="0" edit="0" delete="0">
         <header>
-          <button name="action_workflow" type="object" string="Record Completion" args="['complete']" groups="gt_garment_piece_rate_pay.group_supervisor,gt_garment_piece_rate_pay.group_manager" invisible="state != 'assigned'"/>
-          <button name="action_workflow" type="object" string="Inspect Recovery" args="['inspect']" groups="gt_garment_piece_rate_pay.group_quality,gt_garment_piece_rate_pay.group_manager" invisible="state != 'completed'"/>
-          <button name="action_workflow" type="object" string="Cancel Assignment" args="['cancel']" groups="gt_garment_piece_rate_pay.group_supervisor,gt_garment_piece_rate_pay.group_manager" invisible="state != 'assigned'"/>
+          <button name="action_completion_wizard" type="object" string="Record Completion" groups="gt_garment_piece_rate_pay.group_supervisor,gt_garment_piece_rate_pay.group_manager" invisible="state != 'assigned'"/>
+          <button name="action_inspection_wizard" type="object" string="Inspect Recovery" groups="gt_garment_piece_rate_pay.group_quality,gt_garment_piece_rate_pay.group_manager" invisible="state != 'completed'"/>
+          <button name="action_cancellation_wizard" type="object" string="Cancel Assignment" groups="gt_garment_piece_rate_pay.group_supervisor,gt_garment_piece_rate_pay.group_manager" invisible="state != 'assigned'"/>
           <field name="state" widget="statusbar"/>
         </header>
         <sheet>

@@ -41,6 +41,15 @@ class ReworkWizard(models.TransientModel):
 class ReworkActions(models.Model):
     _inherit = 'gt.gpr.rework'
 
+    def action_completion_wizard(self):
+        return self.action_workflow('complete')
+
+    def action_inspection_wizard(self):
+        return self.action_workflow('inspect')
+
+    def action_cancellation_wizard(self):
+        return self.action_workflow('cancel')
+
     def action_workflow(self, mode):
         self.ensure_one()
         self.check_access('read')

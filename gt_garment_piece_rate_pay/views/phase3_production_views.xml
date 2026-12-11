@@ -20,10 +20,10 @@
           <field name="quality_review_count" readonly="1"/>
           <field name="rework_count" readonly="1"/>
           <button name="action_quality_review" type="object" string="Inspect Production" groups="gt_garment_piece_rate_pay.group_quality,gt_garment_piece_rate_pay.group_manager"/>
-          <button name="action_quality_records" type="object" string="Quality Reviews" args="['quality']"/>
-          <button name="action_quality_records" type="object" string="Rework" args="['rework']"/>
-          <button name="action_quality_records" type="object" string="Earnings Entries" args="['earnings']" groups="gt_garment_piece_rate_pay.group_payroll,gt_garment_piece_rate_pay.group_manager"/>
-          <button name="action_quality_records" type="object" string="Exceptions" args="['exceptions']" groups="gt_garment_piece_rate_pay.group_payroll,gt_garment_piece_rate_pay.group_manager"/>
+          <button name="action_quality_records" type="object" string="Quality Reviews"/>
+          <button name="action_rework_records" type="object" string="Rework"/>
+          <button name="action_earning_records" type="object" string="Earnings Entries" groups="gt_garment_piece_rate_pay.group_payroll,gt_garment_piece_rate_pay.group_manager"/>
+          <button name="action_exception_records" type="object" string="Exceptions" groups="gt_garment_piece_rate_pay.group_payroll,gt_garment_piece_rate_pay.group_manager"/>
         </group>
         <group string="Financial Reconciliation" groups="gt_garment_piece_rate_pay.group_payroll,gt_garment_piece_rate_pay.group_manager">
           <field name="currency_id" readonly="1"/>

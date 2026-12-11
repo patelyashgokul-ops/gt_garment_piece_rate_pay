@@ -137,6 +137,15 @@ class WorkEntryQuality(models.Model):
         self.env[model].check_access('read')
         return {'type': 'ir.actions.act_window', 'res_model': model, 'view_mode': 'list,form', 'domain': [('work_entry_id', '=', self.id)]}
 
+    def action_rework_records(self):
+        return self.action_quality_records('rework')
+
+    def action_earning_records(self):
+        return self.action_quality_records('earnings')
+
+    def action_exception_records(self):
+        return self.action_quality_records('exceptions')
+
 
 class BundleQuality(models.Model):
     _inherit = 'gt.gpr.bundle'
