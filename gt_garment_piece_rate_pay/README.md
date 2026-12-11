@@ -1,6 +1,66 @@
-# Garment Piece-Rate Pay — Phase 1
+# Garment Piece-Rate Pay — Phase 2
 
-Golok Technology · Odoo 20 Community · 20.0.1.0.0 · OPL-1 · USD 179
+Golok Technology · Odoo 20 Community · 20.0.2.0.0 · OPL-1 · USD 179
+
+Phase 2 adds production bundles, independent operation capacities, immutable
+production evidence, a keyboard-input barcode scan station, audited voiding and
+QWeb bundle tickets. See `.test/PHASE2_REPORT.md` for the executed verification
+status and remaining limitations. Phase 1 configuration and rate behavior below
+are retained. No quality acceptance or earnings transactions are generated.
+
+Supervisors prepare draft bundles from active style mappings applicable to the
+product and line, then open them. Opening freezes identity, capacity and operation
+snapshots. Close requires every operation to be fully recorded. Managers can
+reopen with a reason; prior closure metadata and chatter remain. Cancellation
+requires a reason and no production history, including void history. Only unused
+draft bundles can be deleted. Copies receive a new draft identity and fresh
+applicable mappings, with no production history.
+
+Operators use Production → Scan Station. Scan or type worker, bundle and operation
+barcodes into separate fields, enter whole pieces, review, then submit. Barcode
+normalization matches Phase 1: trim and uppercase, retaining leading zeros.
+An empty worker operation list authorizes **no operations**. A worker must have
+an active employee, enabled piece-work, and the bundle's production line.
+Supervisors can select authorized manual entry and justify historical work dates;
+future dates and dates before bundle production are rejected. The server records
+the actual submitting user and timestamp independently of the production date.
+
+After success the station retains its token and payload, so retries return the
+original entry. Use Next Bundle to clear bundle/operation/quantity and issue a new
+token while retaining the worker. Change Worker / Reset clears the worker too.
+Changing scan fields clears stale selections; changed details require Review.
+An RPC response is shown only after successful entry creation; the normal Odoo
+request boundary commits atomically before delivering the response. No addon
+method commits business data manually. A worker barcode is identification only.
+
+The production ledger has read-only ACLs for all garment roles. Public generic
+create/write/import/copy/delete cannot mutate it. `submit_production` validates
+explicit business roles, source access, enabled company, worker eligibility,
+dates and authoritative capacity, and constructs every relationship/snapshot.
+Only that exact ORM create is elevated; the void service similarly elevates only
+its fixed audit transition after supervisor authorization. Wizard ownership and
+company domains apply globally. There is no context-based internal bypass.
+
+All production submissions, voids and bundle changes serialize through the same
+sorted company revision guard as rate retirement. Updating the guard detects
+stale PostgreSQL repeatable-read snapshots; verified Odoo request retry restarts
+the transaction. This conservative company-wide lock trades write parallelism for
+correctness, including idempotent token races. No integrity/serialization errors
+are swallowed. Token uniqueness is enforced per company in PostgreSQL. An actor
+cannot retrieve another actor's token result; changed payloads conflict, and a
+voided token always remains void. Calculations aggregate only recorded evidence,
+with separate capacity per operation and no sequential-operation restriction.
+
+The Manufacturing Order link is informational. This addon neither reserves MO
+quantity nor reconciles MO-wide capacity, stock, valuation or work-order completion.
+Protected reopen/void hooks are ready for Phase 3/4 downstream restrictions;
+those phases must extend them when adding quality or earnings records.
+
+PDF tickets use standard Community QWeb and Code 128, with company-scoped source
+access checked before rendering. They list garment variant attributes, line,
+quantity and operation capacities without confidential rates. Physical scanner
+and visual browser/CSS/responsive verification are not claimed. Per the workspace
+preference, UI contracts are checked through restricted-user ORM metadata/views.
 
 This addon prepares the foundation for garment piece earnings. It is not a
 statutory payroll, salary payment, accounting or manufacturing scheduling engine.
