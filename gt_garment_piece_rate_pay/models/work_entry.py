@@ -60,6 +60,14 @@ class WorkEntry(models.Model):
     def submit_production(self, company_id, worker_id, bundle_operation_id, completed_quantity,
                           request_token, work_date=None, submission_method='barcode_scan',
                           backdating_reason='', notes=''):
+        with self.env.cr.savepoint():
+            return self._submit_production(company_id, worker_id, bundle_operation_id, completed_quantity,
+                request_token, work_date, submission_method, backdating_reason, notes)
+
+    @api.model
+    def _submit_production(self, company_id, worker_id, bundle_operation_id, completed_quantity,
+                          request_token, work_date=None, submission_method='barcode_scan',
+                          backdating_reason='', notes=''):
         """Public, restricted workflow. All relationships and audit values are derived.
 
         Narrow creation elevation is needed because operational users have read-only

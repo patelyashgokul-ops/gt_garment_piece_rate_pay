@@ -63,6 +63,9 @@ class QualityReview(models.Model):
     @api.model_create_multi
     def create(self, vals_list):
         require_role(self.env, ('quality', 'manager'))
+        sources = self.env['gt.gpr.work.entry'].browse([v.get('work_entry_id') for v in vals_list]).exists()
+        sources.check_access('read')
+        production_lock(self.env, sources.company_id.ids)
         prepared = []
         allowed = {'work_entry_id', 'inspection_date', 'inspected_quantity', 'accepted_quantity', 'rejected_quantity', 'rejection_reason_id', 'inspection_notes', 'request_token'}
         for values in vals_list:

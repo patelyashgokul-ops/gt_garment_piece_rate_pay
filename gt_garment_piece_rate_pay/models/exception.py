@@ -10,7 +10,7 @@ TYPES = RATE_ISSUES + ('cross_worker_rework_compensation', 'quality_decision_dis
 
 class EarningsException(models.Model):
     _name = 'gt.gpr.exception'
-    _inherit = ['gt.gpr.immutable.evidence', 'mail.activity.mixin']
+    _inherit = ['gt.gpr.immutable.evidence', 'mail.thread', 'mail.activity.mixin']
     _description = 'Auditable Quality and Earnings Exception'
     _check_company_auto = True
 

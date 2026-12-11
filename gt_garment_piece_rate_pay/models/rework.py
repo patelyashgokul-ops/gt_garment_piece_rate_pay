@@ -53,6 +53,9 @@ class Rework(models.Model):
     @api.model_create_multi
     def create(self, vals_list):
         require_role(self.env, ('supervisor', 'manager'))
+        sources = self.env['gt.gpr.quality.review'].browse([v.get('source_quality_review_id') for v in vals_list]).exists()
+        sources.check_access('read')
+        production_lock(self.env, sources.company_id.ids)
         records = self.browse()
         for values in vals_list:
             if set(values) - {'source_quality_review_id', 'rework_worker_id', 'requested_quantity', 'notes'}:

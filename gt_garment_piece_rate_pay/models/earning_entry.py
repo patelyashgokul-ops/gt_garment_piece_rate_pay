@@ -6,6 +6,20 @@ from odoo.tools.float_utils import float_round
 from .quality_common import source_values
 
 
+class HistoricalMonetary(fields.Monetary):
+    """Amount is already rounded by the immutable snapshot, not today's currency.
+
+    Standard Monetary rounds again using live res.currency on cache/storage. Keep
+    its numeric storage, currency metadata, export and aggregation semantics while
+    preserving the server-calculated historical allocation exactly.
+    """
+    def convert_to_column_insert(self, value, record, values=None, validate=True):
+        return str(Decimal(str(value or 0)))
+
+    def convert_to_cache(self, value, records, validate=True):
+        return float(value or 0)
+
+
 class EarningEntry(models.Model):
     _name = 'gt.gpr.earning.entry'
     _inherit = 'gt.gpr.immutable.evidence'
@@ -40,7 +54,7 @@ class EarningEntry(models.Model):
     rate_basis_qty_snapshot = fields.Integer(required=True)
     unrounded_amount = fields.Float(required=True, digits=(24, 12))
     rounding_adjustment = fields.Float(required=True, digits=(24, 12))
-    amount = fields.Monetary(required=True)
+    amount = HistoricalMonetary(required=True)
     created_at = fields.Datetime(required=True)
     created_by = fields.Many2one('res.users', required=True, ondelete='restrict')
     state = fields.Selection([('available', 'Available')], required=True, default='available')

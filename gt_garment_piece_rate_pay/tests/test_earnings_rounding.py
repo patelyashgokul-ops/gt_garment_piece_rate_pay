@@ -3,6 +3,15 @@ from .quality_common import QualityCase
 
 
 class TestEarningsRounding(QualityCase):
+    def test_E30_live_rounding_cannot_reround_historical_credit(self):
+        e=self.production(qty=10,rate_amount=.027)
+        self.review(e,1)
+        self.company.currency_id.rounding=.05
+        for _ in range(9):self.review(e,1)
+        self.env.flush_all();self.ledger(e).invalidate_recordset()
+        self.assertAlmostEqual(sum(self.ledger(e).mapped('amount')),.27)
+        self.assertEqual(e.rate_snapshot_ids.currency_rounding_snapshot,.01)
+
     def test_E26_E27_split_equals_single(self):
         e=self.production(qty=100,rate_amount=.333333,rate_basis_qty=100)
         for qty in (1,1,3,5,10,30,50):self.review(e,qty)

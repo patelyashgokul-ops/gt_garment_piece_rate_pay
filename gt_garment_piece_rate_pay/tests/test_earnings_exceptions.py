@@ -19,7 +19,7 @@ class TestEarningsExceptions(QualityCase):
     def test_X06_X10_compensation(self):
         e=self.production();q=self.review(e,0,100)
         r=self.assignment(q,10,self.another_worker(),'Recovery specialist')
-        x=self.env['gt.gpr.exception'].with_user(self.users['manager']).search([('rework_id','=',r.id)])
+        x=self.as_role('gt.gpr.exception','manager').search([('rework_id','=',r.id)])
         with self.assertRaises(ValidationError):x.action_resolve('Reviewed')
         x.action_resolve('External compensation authorized and verified','EXT-2026-001')
         self.assertEqual(x.state,'resolved');self.assertEqual(x.resolved_by,self.users['manager'])

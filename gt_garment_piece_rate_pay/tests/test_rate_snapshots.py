@@ -1,8 +1,60 @@
-from odoo.exceptions import AccessError
+from datetime import timedelta
+from uuid import uuid4
+from odoo import fields
+from odoo.exceptions import AccessError,ValidationError
 from .quality_common import QualityCase
 
 
 class TestRateSnapshots(QualityCase):
+    def test_S05_S09_S18_historical_retired_archived(self):
+        today=fields.Date.context_today(self.env['gt.gpr.rate'])
+        day=today-timedelta(days=2)
+        old=self.approved(date_start=day-timedelta(days=1),date_end=day,rate_amount=2)
+        current=self.approved(date_start=today, date_end=False,rate_amount=9)
+        old.write(dict(retirement_date=day,retirement_request_reason='Historical revision'))
+        old.action_retire();old.active=False
+        b=self.bundle(opened=True,production_date=day)
+        e=self.submit(b,100,role='supervisor',work_date=day,backdating_reason='Authorized original work evidence').with_user(self.users['manager'])
+        self.assertEqual(e.rate_snapshot_ids.rate_id,old)
+        self.review(e,80,20)
+        r=self.assignment(e.quality_review_ids,20);self.inspect(r,20,0)
+        self.assertEqual(sum(self.ledger(e).mapped('amount')),200)
+        self.assertTrue(all(x.work_date==day for x in self.ledger(e)))
+        self.assertEqual(e.rate_snapshot_ids.rate_amount_snapshot,2)
+
+    def test_S03_product_precedence(self):
+        self.approved(date_end=False,rate_amount=1)
+        product=self.approved(date_end=False,rate_amount=2,product_id=self.product.id)
+        e=self.production(rate=False);self.assertEqual(e.rate_snapshot_ids.rate_id,product)
+
+    def test_S02_worker_product_precedence(self):
+        self.approved(date_end=False,worker_id=self.worker.id,rate_amount=2)
+        specific=self.approved(date_end=False,worker_id=self.worker.id,product_id=self.product.id,rate_amount=3)
+        e=self.production(rate=False);self.assertEqual(e.rate_snapshot_ids.rate_id,specific)
+
+    def test_S11_database_uniqueness(self):
+        e=self.production();s=e.rate_snapshot_ids
+        with self.assertRaises(Exception),self.cr.savepoint():
+            self.env.cr.execute('INSERT INTO gt_gpr_rate_snapshot SELECT (jsonb_populate_record(NULL::gt_gpr_rate_snapshot, to_jsonb(s) || jsonb_build_object(\'id\', nextval(\'gt_gpr_rate_snapshot_id_seq\')))).* FROM gt_gpr_rate_snapshot s WHERE id=%s',[s.id])
+
+    def test_S13_conflicting_rate(self):
+        rate=self.approved(date_end=False)
+        duplicate=self.rate(date_end=False)
+        # Simulate legacy corrupted approval data. Production must preserve evidence.
+        self.env.cr.execute("UPDATE gt_gpr_rate SET state='approved',approved_by=%s,approved_at=now() WHERE id=%s",[self.users['manager'].id,duplicate.id]);self.env.invalidate_all()
+        e=self.production(rate=False)
+        self.assertFalse(e.rate_snapshot_ids)
+        self.assertEqual(e.exception_ids.exception_type,'conflicting_rate')
+        self.review(e,100);self.assertFalse(self.ledger(e))
+
+    def test_retry_does_not_resolve_missing_rate(self):
+        token=uuid4().hex;b=self.bundle(opened=True)
+        e=self.submit(b,100,token=token)
+        self.approved(date_end=False)
+        retried=self.submit(b,100,token=token)
+        self.assertEqual(retried,e)
+        self.assertFalse(e.sudo().rate_snapshot_ids)
+
     def test_S01_S10_snapshot(self):
         e=self.production(rate_amount=.123456,rate_basis_qty=10)
         s=e.rate_snapshot_ids

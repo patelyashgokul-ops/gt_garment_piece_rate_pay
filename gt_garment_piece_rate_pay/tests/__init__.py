@@ -17,3 +17,6 @@ from . import test_earnings_engine
 from . import test_earnings_rounding
 from . import test_earnings_exceptions
 from . import test_quality_security
+from . import test_quality_concurrency
+from . import test_earnings_concurrency
+from . import test_quality_performance
