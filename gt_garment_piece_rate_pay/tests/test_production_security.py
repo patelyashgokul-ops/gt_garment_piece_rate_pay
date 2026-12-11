@@ -79,6 +79,26 @@ class TestProductionSecurity(ProductionCase):
         self.assertFalse(switched.worker_id)
         self.assertFalse(switched.bundle_id)
 
+    def test_multicompany_bulk_draft_configuration(self):
+        self.users['manager'].company_ids = [Command.set([self.company.id, self.other_company.id])]
+        context = {'allowed_company_ids': [self.company.id, self.other_company.id]}
+        line_b = self.env['gt.gpr.production.line'].create({'name': 'Bulk Line B', 'company_id': self.other_company.id})
+        mapping_b = self.env['gt.gpr.style.operation'].create({'company_id': self.other_company.id,
+            'product_id': self.other_product.id, 'operation_id': self.other_operation.id})
+        model = self.env['gt.gpr.bundle'].with_user(self.users['manager']).with_context(**context)
+        # Deliberately reverse company order, as a CSV import/RPC batch may do.
+        bundles = model.create([
+            {'company_id': self.other_company.id, 'product_id': self.other_product.id, 'production_line_id': line_b.id, 'quantity': 10},
+            {'company_id': self.company.id, 'product_id': self.product.id, 'production_line_id': self.line.id, 'quantity': 20}])
+        operations = self.env['gt.gpr.bundle.operation'].with_user(self.users['manager']).with_context(**context).create([
+            {'bundle_id': bundles[0].id, 'source_style_operation_id': mapping_b.id},
+            {'bundle_id': bundles[1].id, 'source_style_operation_id': self.mapping.id}])
+        self.assertEqual(operations.mapped('planned_quantity'), [10, 20])
+        self.assertEqual(operations[0].company_id.id, self.other_company.id)
+        self.assertEqual(operations[1].company_id.id, self.company.id)
+        bundles.action_open()
+        self.assertEqual(bundles.mapped('state'), ['open', 'open'])
+
     def test_audit_defaults_cannot_open_bundle(self):
         b = self.as_role('gt.gpr.bundle','supervisor').with_context(default_state='closed',default_opened_by=self.users['manager'].id,default_opened_at='2000-01-01').create({'company_id':self.company.id,'product_id':self.product.id,'production_line_id':self.line.id,'quantity':10})
         self.assertEqual(b.state,'draft')

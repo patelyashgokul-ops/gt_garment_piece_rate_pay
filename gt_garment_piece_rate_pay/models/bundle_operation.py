@@ -72,6 +72,15 @@ class BundleOperation(models.Model):
     def create(self, vals_list):
         require_role(self.env, ('supervisor', 'manager'))
         self.check_access('create')
+        # Validate source access before acquiring all company guards together.
+        # Re-read draft eligibility below after the guard invalidates ORM caches.
+        bundles = self.env['gt.gpr.bundle'].browse()
+        for original in vals_list:
+            bundle = self.env['gt.gpr.bundle'].browse(original.get('bundle_id')).exists()
+            bundle.ensure_one()
+            bundle.check_access('write')
+            bundles |= bundle
+        production_lock(self.env, bundles.company_id.ids)
         prepared = []
         for original in vals_list:
             if set(original) - {'bundle_id', 'source_style_operation_id', 'planned_quantity', 'sequence'}:
@@ -80,7 +89,6 @@ class BundleOperation(models.Model):
             bundle = self.env['gt.gpr.bundle'].browse(vals.get('bundle_id')).exists()
             bundle.ensure_one()
             bundle.check_access('write')
-            production_lock(self.env, bundle.company_id.ids)
             if bundle.state != 'draft':
                 raise UserError(_('Operations can only be configured in draft.'))
             mapping = self.env['gt.gpr.style.operation'].browse(vals.get('source_style_operation_id')).exists()
@@ -102,6 +110,8 @@ class BundleOperation(models.Model):
             raise AccessError(_('Replace a draft operation row to change its mapping.'))
         if 'planned_quantity' in vals:
             vals = dict(vals, planned_quantity=positive_integer(vals['planned_quantity']))
+            if any(vals['planned_quantity'] > rec.bundle_id.quantity for rec in self):
+                raise ValidationError(_('Operation capacity cannot exceed the bundle garment quantity.'))
         return super().write(vals)
 
     def unlink(self):

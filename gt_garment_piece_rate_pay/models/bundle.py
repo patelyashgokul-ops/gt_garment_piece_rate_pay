@@ -123,6 +123,12 @@ class Bundle(models.Model):
     @api.model_create_multi
     def create(self, vals_list):
         require_role(self.env, ('supervisor', 'manager'))
+        self.check_access('create')
+        companies = [vals.get('company_id', self.env.company.id) for vals in vals_list]
+        for company in companies:
+            self._validate_company_access(company)
+        # Lock the complete batch in company order, independent of import order.
+        production_lock(self.env, companies)
         prepared = []
         for original in vals_list:
             vals = dict(original)
@@ -131,7 +137,6 @@ class Bundle(models.Model):
             vals['quantity'] = positive_integer(vals.get('quantity', 1))
             company = vals.setdefault('company_id', self.env.company.id)
             self._validate_company_access(company)
-            production_lock(self.env, [company])
             sequence = self.env['ir.sequence'].with_company(company).next_by_code('gt.gpr.bundle')
             vals['name'] = self._clean_identifier(vals.get('name', sequence or 'GPR/' + uuid4().hex.upper()))
             vals['barcode'] = self._clean_identifier(vals.get('barcode', f'GPR-B-{company}-{uuid4().hex.upper()}'))
