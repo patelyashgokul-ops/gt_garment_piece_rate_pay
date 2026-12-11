@@ -16,10 +16,12 @@ class EvidenceAttachment(models.Model):
             return
         if values.get('public') or values.get('access_token') or (original and (original.public or original.access_token)):
             raise AccessError(_('Garment evidence must remain private without public sharing tokens.'))
-        record = self.env[model].browse(res_id).exists()
+        # Mail may call attachment helpers under sudo. Authenticate the actual
+        # business actor against the source before accepting that elevation.
+        record = self.env[model].sudo(False).browse(res_id).exists()
         record.ensure_one()
         record.check_access('read')
-        if record.company_id.id not in self.env.companies.ids:
+        if record.company_id.id not in record.env.companies.ids:
             raise AccessError(_('Evidence belongs to an unavailable company.'))
         from .bundle import require_role
         require_role(self.env, ('manager', 'quality') if model == 'gt.gpr.quality.review' else
@@ -32,6 +34,14 @@ class EvidenceAttachment(models.Model):
         prepared = []
         for original in vals_list:
             values = dict(original)
+            model = values.get('res_model', self.env.context.get('default_res_model'))
+            if model in EVIDENCE:
+                values.setdefault('res_model', model)
+                values.setdefault('res_id', self.env.context.get('default_res_id'))
+                if values.get('public', self.env.context.get('default_public')) or values.get('access_token', self.env.context.get('default_access_token')):
+                    raise AccessError(_('Garment evidence cannot use public sharing defaults.'))
+                # Materialize security values before ORM default_get runs.
+                values.update(public=False, access_token=False)
             self._validate_garment_evidence(values)
             if values.get('res_model') in EVIDENCE:
                 values['company_id'] = self.env[values['res_model']].browse(values['res_id']).company_id.id
@@ -54,3 +64,32 @@ class EvidenceAttachment(models.Model):
         if any(r.res_model in EVIDENCE for r in self):
             raise AccessError(_('Retain historical garment evidence.'))
         return super().unlink()
+
+
+class EvidenceMessage(models.Model):
+    _inherit = 'mail.message'
+
+    def _validate_garment_attachments(self):
+        """Never turn inaccessible evidence IDs into tokens on another thread."""
+        for message in self.sudo():
+            for attachment in message.attachment_ids:
+                if attachment.res_model not in EVIDENCE:
+                    continue
+                attachment.sudo(False).check_access('read')
+                if (attachment.res_model, attachment.res_id) != (message.model, message.res_id):
+                    raise AccessError(_('Garment evidence must stay on its original authorized source thread.'))
+
+    @api.model_create_multi
+    def create(self, vals_list):
+        with self.env.cr.savepoint():
+            messages = super().create(vals_list)
+            messages._validate_garment_attachments()
+        return messages
+
+    def write(self, values):
+        if set(values) & {'attachment_ids', 'model', 'res_id'}:
+            with self.env.cr.savepoint():
+                result = super().write(values)
+                self._validate_garment_attachments()
+            return result
+        return super().write(values)
