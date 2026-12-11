@@ -24,7 +24,7 @@ class QualityRaceMixin:
             employee=env['hr.employee'].create({'name':'Race worker','company_id':company.id})
             worker=env['gt.gpr.worker'].create(dict(employee_id=employee.id,company_id=company.id,production_line_id=line.id,allowed_operation_ids=[Command.set(operation.ids)]))
             env['gt.gpr.style.operation'].create(dict(company_id=company.id,product_id=product.id,operation_id=operation.id))
-            reason=env['gt.gpr.rejection.reason'].create(dict(name='Race seam defect',code='RACE',company_id=company.id))
+            reason=env['gt.gpr.rejection.reason'].with_user(user).create(dict(name='Race seam defect',code='RACE',company_id=company.id))
             if scenario not in ('resolve','snapshot'):
                 rate=env['gt.gpr.rate'].with_user(user).create(dict(company_id=company.id,operation_id=operation.id,date_start='2026-01-01',rate_amount=.333333,rate_basis_qty=10,agreement_reference='Race signed agreement'))
                 rate.action_approve()
@@ -75,6 +75,10 @@ class QualityRaceMixin:
             self.assertLessEqual(e.open_rework_quantity,e.rejected_quantity)
             self.assertLessEqual(sum(ledger.mapped('accepted_quantity')),e.accepted_quantity)
             self.assertEqual(len(ledger.mapped('source_event_key')),len(set(ledger.mapped('source_event_key'))))
+            if ledger:
+                from odoo.tools.float_utils import float_round
+                expected=float_round(sum(ledger.mapped('accepted_quantity'))*.333333/10,precision_rounding=e.rate_snapshot_ids.currency_rounding_snapshot)
+                self.assertAlmostEqual(sum(ledger.mapped('amount')),expected)
             if scenario=='within':self.assertEqual(e.accepted_quantity,9)
             elif scenario=='excess':self.assertIn(e.accepted_quantity,(7,8));self.assertEqual(sorted(r['status'] for r in results),['ok','rejected'])
             elif scenario=='duplicate':self.assertEqual(e.accepted_quantity,4);self.assertEqual(len(ledger),1)

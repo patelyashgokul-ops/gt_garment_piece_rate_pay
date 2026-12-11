@@ -29,9 +29,10 @@
           <field name="currency_id" readonly="1"/>
           <field name="credited_quantity" readonly="1"/>
           <field name="uncredited_accepted_quantity" readonly="1"/>
-          <field name="calculated_earnings" readonly="1"/>
+          <field name="calculated_earnings" readonly="1" invisible="earnings_state != 'resolved'"/>
           <field name="earnings_state" readonly="1"/>
           <field name="rate_snapshot_ids" readonly="1"/>
+          <div invisible="earnings_state != 'unresolved'">Earnings are unavailable until historical rate resolution is complete.</div>
         </group>
       </xpath>
     </field>

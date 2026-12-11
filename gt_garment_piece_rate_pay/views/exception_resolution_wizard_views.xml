@@ -4,15 +4,16 @@
     <field name="name">gt.gpr.exception.resolution.wizard.form</field>
     <field name="model">gt.gpr.exception.resolution.wizard</field>
     <field name="arch" type="xml">
-      <form string="Resolve Exception">
+      <form string="Record Exception Evidence">
         <group>
           <field name="company_id"/>
           <field name="exception_id"/>
+          <field name="quality_review_id"/>
           <field name="resolution_notes"/>
           <field name="resolution_reference"/>
         </group>
         <footer>
-          <button name="action_resolve" type="object" string="Resolve Exception" class="btn-primary"/>
+          <button name="action_resolve" type="object" string="Record Exception Evidence" class="btn-primary"/>
           <button special="cancel" string="Cancel"/>
         </footer>
       </form>

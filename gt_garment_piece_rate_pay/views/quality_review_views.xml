@@ -27,6 +27,7 @@
         <header>
           <button name="action_confirm" type="object" string="Confirm" groups="gt_garment_piece_rate_pay.group_quality,gt_garment_piece_rate_pay.group_manager" invisible="state != 'draft'"/>
           <button name="action_cancel" type="object" string="Cancel Draft" groups="gt_garment_piece_rate_pay.group_quality,gt_garment_piece_rate_pay.group_manager" invisible="state != 'draft'"/>
+          <button name="action_dispute_wizard" type="object" string="Report Quality Dispute" groups="gt_garment_piece_rate_pay.group_quality,gt_garment_piece_rate_pay.group_manager" invisible="state != 'confirmed'"/>
           <field name="state" widget="statusbar"/>
         </header>
         <sheet>
@@ -55,6 +56,7 @@
             <field name="evidence_attachment_ids" readonly="1"/>
           </group>
         </sheet>
+        <chatter/>
       </form>
     </field>
   </record>

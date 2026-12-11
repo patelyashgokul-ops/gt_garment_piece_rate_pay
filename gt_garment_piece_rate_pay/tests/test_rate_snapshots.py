@@ -2,6 +2,7 @@ from datetime import timedelta
 from uuid import uuid4
 from odoo import fields
 from odoo.exceptions import AccessError,ValidationError
+from psycopg2.errors import UniqueViolation
 from .quality_common import QualityCase
 
 
@@ -34,7 +35,7 @@ class TestRateSnapshots(QualityCase):
 
     def test_S11_database_uniqueness(self):
         e=self.production();s=e.rate_snapshot_ids
-        with self.assertRaises(Exception),self.cr.savepoint():
+        with self.assertRaises(UniqueViolation),self.cr.savepoint():
             self.env.cr.execute('INSERT INTO gt_gpr_rate_snapshot SELECT (jsonb_populate_record(NULL::gt_gpr_rate_snapshot, to_jsonb(s) || jsonb_build_object(\'id\', nextval(\'gt_gpr_rate_snapshot_id_seq\')))).* FROM gt_gpr_rate_snapshot s WHERE id=%s',[s.id])
 
     def test_S13_conflicting_rate(self):

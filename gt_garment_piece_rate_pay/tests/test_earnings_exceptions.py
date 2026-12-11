@@ -3,6 +3,16 @@ from .quality_common import QualityCase
 
 
 class TestEarningsExceptions(QualityCase):
+    def test_operational_dispute_preserves_evidence(self):
+        e=self.production();q=self.review(e,100)
+        x=q.action_report_dispute('Inspector reported a disputed acceptance decision')
+        self.assertEqual(x.exception_category,'operational')
+        self.assertEqual(x.quality_review_id,q)
+        self.assertEqual(e.accepted_quantity,100)
+        self.assertEqual(self.ledger(e).amount,250)
+        self.assertEqual(len(self.as_role('gt.gpr.exception','quality').search([('work_entry_id','=',e.id)])),1)
+        with self.assertRaises(ValidationError):x.with_user(self.users['manager']).action_resolve('Reviewed without correction reference')
+
     def test_X01_X02_deduplication(self):
         e=self.production(rate=False);self.review(e,40);self.review(e,60)
         self.assertEqual(len(e.exception_ids),1)

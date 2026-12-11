@@ -62,6 +62,7 @@
             <field name="evidence_attachment_ids" readonly="1"/>
           </group>
         </sheet>
+        <chatter/>
       </form>
     </field>
   </record>
