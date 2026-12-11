@@ -9,3 +9,11 @@ from . import test_work_entry
 from . import test_production_security
 from . import test_production_concurrency
 from . import test_production_performance
+from . import test_quality_acceptance
+from . import test_quality_reconciliation
+from . import test_rework
+from . import test_rate_snapshots
+from . import test_earnings_engine
+from . import test_earnings_rounding
+from . import test_earnings_exceptions
+from . import test_quality_security

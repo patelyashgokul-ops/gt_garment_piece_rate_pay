@@ -1,0 +1,75 @@
+import base64
+from odoo.exceptions import AccessError,ValidationError
+from .quality_common import QualityCase
+
+
+class TestQualitySecurity(QualityCase):
+    def test_SEC01_roles(self):
+        e=self.production()
+        for role in ('operator','supervisor','payroll'):
+            with self.assertRaises(AccessError):self.review(e,1,role=role)
+        for role in ('operator','supervisor','quality'):
+            for model in ('gt.gpr.earning.entry','gt.gpr.rate.snapshot','gt.gpr.rate'):
+                record=self.as_role(model,role)
+                for action in (lambda:record.search([]),lambda:record.search_read([]),lambda:record._read_group([],aggregates=['__count'])):
+                    with self.assertRaises(AccessError):action()
+
+    def test_SEC03_fields_relations(self):
+        e=self.production();self.review(e,100)
+        for role in ('operator','supervisor','quality'):
+            operational=e.with_user(self.users[role])
+            for name in ('earning_entry_ids','rate_snapshot_ids','calculated_earnings','exception_ids'):
+                with self.assertRaises(AccessError):operational.read([name])
+            self.assertNotIn('calculated_earnings',operational.fields_get())
+
+    def test_SEC08_unauthorized_resolution(self):
+        e=self.production(rate=False)
+        for role in ('operator','supervisor','quality','payroll'):
+            with self.assertRaises(AccessError):e.with_user(self.users[role]).action_resolve_rate('Forged authorization')
+
+    def test_SEC09_SEC12_company_isolation(self):
+        e=self.production();q=self.review(e,80,20);r=self.assignment(q,10)
+        for model in ('gt.gpr.quality.review','gt.gpr.rework','gt.gpr.earning.entry','gt.gpr.rate.snapshot','gt.gpr.exception'):
+            records=self.env[model].with_user(self.other_manager).with_context(allowed_company_ids=self.other_company.ids)
+            self.assertFalse(records.search([('work_entry_id','=',e.id)]))
+        with self.assertRaises(AccessError):q.with_user(self.other_manager).with_context(allowed_company_ids=self.other_company.ids).read(['name'])
+
+    def test_SEC15_attachment_security(self):
+        e=self.production();q=self.review(e,100)
+        attachments=self.as_role('ir.attachment','quality')
+        vals=dict(name='Defect evidence.txt',datas=base64.b64encode(b'Private inspection evidence'),res_model=q._name,res_id=q.id)
+        a=attachments.create(vals)
+        self.assertFalse(a.public);self.assertEqual(a.company_id,self.company)
+        for values in ({'public':True},{'res_id':0},{'access_token':'public-token'},{'datas':base64.b64encode(b'replaced')}):
+            with self.assertRaises(AccessError):a.write(values)
+        with self.assertRaises(AccessError):attachments.create(dict(vals,public=True))
+        with self.assertRaises(AccessError):a.with_user(self.other_manager).with_context(allowed_company_ids=self.other_company.ids).read(['datas'])
+        financial=self.as_role('ir.attachment','manager').create(dict(vals,res_model='gt.gpr.earning.entry',res_id=self.ledger(e).id))
+        with self.assertRaises(AccessError):financial.with_user(self.users['quality']).read(['datas'])
+
+    def test_SEC17_context_bypass(self):
+        e=self.production()
+        for model in ('gt.gpr.earning.entry','gt.gpr.rate.snapshot','gt.gpr.exception'):
+            with self.assertRaises(AccessError):self.as_role(model,'manager').with_context(gpr_internal=True,sudo=True,default_state='available').create({})
+
+    def test_backend_view_contracts(self):
+        models=('gt.gpr.quality.review','gt.gpr.rework','gt.gpr.earning.entry','gt.gpr.exception')
+        for model in models:
+            role='quality' if model in models[:2] else 'payroll'
+            service=self.as_role(model,role)
+            for kind in ('list','form','search'):
+                result=service.get_view(view_type=kind)
+                self.assertIn('<'+kind,result['arch'])
+                if role=='quality':self.assertNotIn('rate_amount_snapshot',result['arch'])
+        e=self.production();q=e.with_user(self.users['quality'])
+        arch=q.get_view(view_type='form')['arch']
+        self.assertNotIn('calculated_earnings',arch)
+        self.assertIn('pending_quality_quantity',arch)
+
+    def test_wizard_authoritative_result(self):
+        e=self.production()
+        w=self.as_role('gt.gpr.quality.review.wizard','quality').create(dict(company_id=self.company.id,work_entry_id=e.id,inspected_quantity=100,accepted_quantity=95,rejected_quantity=5,rejection_reason_id=self.reason.id))
+        self.assertEqual(w.pending_quantity,100)
+        result=w.action_confirm()
+        self.assertEqual(result['res_model'],'gt.gpr.quality.review')
+        self.assertEqual(e.accepted_quantity,95)
