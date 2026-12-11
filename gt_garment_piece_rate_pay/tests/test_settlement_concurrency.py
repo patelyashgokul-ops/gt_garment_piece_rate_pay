@@ -31,6 +31,9 @@ class TestSettlementConcurrency(TransactionCase):
             users = {role:new_test_user(env,login='p4_'+token+'_'+role,
                 groups='base.group_user,gt_garment_piece_rate_pay.group_'+role,company_id=company.id,
                 company_ids=[Command.set(company.ids)]) for role in ('manager','payroll','supervisor')}
+            users['manager2']=new_test_user(env,login='p4_'+token+'_manager2',
+                groups='base.group_user,gt_garment_piece_rate_pay.group_manager',company_id=company.id,
+                company_ids=[Command.set(company.ids)])
             product = env['product.product'].create({'name':'Concurrent garment'})
             operation = env['gt.gpr.operation'].create(dict(name='Concurrent seam',company_id=company.id))
             line = env['gt.gpr.production.line'].create(dict(name='Concurrent line',company_id=company.id))
@@ -53,6 +56,8 @@ class TestSettlementConcurrency(TransactionCase):
             base = dict(company=company.id,user=users['payroll'].id,scope=scope)
             first = dict(base,action='generate',token=token+'a')
             second = dict(base,action='generate',token=token+'b')
+            if scenario == 'same_token':
+                second['token']=first['token']
             if scenario == 'supplementary':
                 scope['sheet_type'] = 'supplementary'
             sheet = False
@@ -63,6 +68,7 @@ class TestSettlementConcurrency(TransactionCase):
                     sheet.review_ids.with_user(users['supervisor']).action_review('Verified production')
                     first = dict(base,user=users['manager'].id,action='approve',sheet=sheet.id)
                     second = dict(first,action='cancel') if scenario == 'cancel_approval' else dict(first)
+                    second['user']=users['manager2'].id
                 elif scenario == 'reservation_release':
                     first = dict(base,action='cancel',sheet=sheet.id)
                 else:
@@ -79,6 +85,7 @@ class TestSettlementConcurrency(TransactionCase):
                     adjustment_ids.append(adjustment.id)
                 first = dict(base,action='adjustment',user=users['manager'].id,adjustment=adjustment_ids[0])
                 second = dict(first,adjustment=adjustment_ids[-1])
+                second['user']=users['manager2'].id
             if scenario == 'dispute':
                 dispute = payroll['gt.gpr.earnings.dispute'].create(dict(company_id=company.id,worker_id=worker.id,
                     earning_entry_id=earning.id,dispute_type='incorrect_earnings_amount',worker_statement='Review amount',description='Calculation review'))
@@ -123,6 +130,10 @@ class TestSettlementConcurrency(TransactionCase):
             if scenario in ('generate','supplementary'):
                 self.assertEqual(sorted(r['status'] for r in results),['ok','rejected'])
                 self.assertEqual(len(active),1)
+            elif scenario == 'same_token':
+                self.assertTrue(all(r['status']=='ok' for r in results))
+                self.assertEqual(results[0]['id'],results[1]['id'])
+                self.assertEqual(len(active),1)
             elif scenario == 'cancel_approval':
                 current=env['gt.gpr.sheet'].browse(sheet.id)
                 self.assertIn(current.state,('approved','cancelled'))
@@ -134,8 +145,12 @@ class TestSettlementConcurrency(TransactionCase):
             elif scenario == 'duplicate_approval':
                 self.assertEqual(env['gt.gpr.sheet'].browse(sheet.id).state,'approved')
                 self.assertTrue(all(r['status']=='ok' for r in results))
+                self.assertEqual(results[0]['approved_by'],results[1]['approved_by'])
+                self.assertEqual(results[0]['approved_at'],results[1]['approved_at'])
             elif scenario == 'adjustment':
                 self.assertEqual(env['gt.gpr.adjustment'].browse(adjustment_ids).state,'approved')
+                self.assertEqual(results[0]['approved_by'],results[1]['approved_by'])
+                self.assertEqual(results[0]['approved_at'],results[1]['approved_at'])
             elif scenario == 'dispute':
                 self.assertEqual(sorted(r['status'] for r in results),['ok','rejected'])
         (Path(__file__).resolve().parents[1]/'.test'/f'p4_concurrency_{scenario}.json').write_text(json.dumps(dict(scenario=scenario,results=results),indent=2))
@@ -150,3 +165,4 @@ class TestSettlementConcurrency(TransactionCase):
     def test_CC08_supplementary(self): self.race('supplementary')
     def test_CC09_dispute_resolution(self): self.race('dispute')
     def test_concurrent_duplicate_correction(self): self.race('duplicate_correction')
+    def test_concurrent_generation_idempotency(self): self.race('same_token')

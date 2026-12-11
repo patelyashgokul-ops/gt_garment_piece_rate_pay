@@ -387,6 +387,7 @@ class EarningsSheet(models.Model):
             self.sudo().activity_ids.action_done()
         return True
 
+    @atomic
     def action_return_to_draft(self, reason):
         authorize(self, ('manager',))
         return self._return(reason)
@@ -426,6 +427,9 @@ class EarningsSheet(models.Model):
         if self.state != 'draft':
             raise ValidationError(_('Return the sheet to draft before refreshing.'))
         with self.env.cr.savepoint():
+            if include_prior_unallocated is False and self.allocation_ids.filtered(
+                    lambda a:a.state == 'reserved' and a.is_prior_period and a.id not in (remove_allocation_ids or [])):
+                raise ValidationError(_('Release the prior-period reservations with a reason before disabling their inclusion policy.'))
             if include_prior_unallocated is not None:
                 self._transition({'include_prior_unallocated': bool(include_prior_unallocated)})
             removed = self.env['gt.gpr.earning.allocation'].browse(remove_allocation_ids or []).exists()
@@ -449,7 +453,8 @@ class EarningsSheet(models.Model):
         if operation not in ('refresh', 'return', 'cancel'):
             raise ValidationError(_('Unknown sheet operation.'))
         return dict(type='ir.actions.act_window', res_model=f'gt.gpr.sheet.{operation}.wizard', view_mode='form', target='new',
-            context=dict(default_sheet_id=self.id, default_company_id=self.company_id.id))
+            context=dict(default_sheet_id=self.id, default_company_id=self.company_id.id,
+                default_include_prior_unallocated=self.include_prior_unallocated))
 
     def action_open_refresh(self):
         return self.action_open_wizard('refresh')

@@ -59,6 +59,7 @@ class EarningsAdjustment(models.Model):
     def _onchange_company(self):
         self.currency_id = self.company_id.currency_id
 
+    @api.private
     def init(self):
         self.env.cr.execute("CREATE UNIQUE INDEX IF NOT EXISTS gt_gpr_adjustment_rework_once ON gt_gpr_adjustment(rework_id) WHERE state='approved' AND adjustment_type='rework_compensation'")
         self.env.cr.execute("CREATE UNIQUE INDEX IF NOT EXISTS gt_gpr_adjustment_dispute_once ON gt_gpr_adjustment(dispute_id) WHERE state='approved'")
@@ -166,6 +167,8 @@ class EarningsAdjustment(models.Model):
                 raise ValidationError(_('Historical corrections require the original earning.'))
             if rec.amount < 0 and (rec.adjustment_type != 'historical_earnings_correction' or not earning or not rec.external_reference):
                 raise ValidationError(_('Negative corrections require original earnings and an authorized correction process reference.'))
+            if rec.amount < 0:
+                text_required(rec.external_reference)
             if rec.adjustment_type == 'rework_compensation':
                 if not rec.rework_id or rec.rework_id.rework_worker_id != rec.worker_id or rec.rework_id.state != 'inspected':
                     raise ValidationError(_('Compensation requires inspected rework for the actual rework worker.'))
@@ -224,6 +227,7 @@ class EarningsAdjustment(models.Model):
         self.sudo().activity_ids.action_done()
         return True
 
+    @atomic
     def action_reject(self, reason):
         authorize(self, ('manager',))
         if self.state != 'submitted':
@@ -232,6 +236,7 @@ class EarningsAdjustment(models.Model):
         self.sudo().activity_ids.action_done()
         return True
 
+    @atomic
     def action_cancel(self, reason):
         authorize(self)
         if self.state != 'draft':

@@ -51,6 +51,9 @@ class TestFinancialSecurity(FinancialCase):
         for record in (adjustment, dispute, sheet.allocation_ids):
             with self.assertRaises(AccessError):
                 record.with_user(self.other_manager).with_context(allowed_company_ids=self.other_company.ids).read(['name'])
+        other_worker = self.env['gt.gpr.worker'].create(dict(company_id=self.other_company.id,employee_id=self.other_employee.id))
+        with self.assertRaises((AccessError,ValidationError)):
+            self.generate(worker_ids=other_worker.ids)
 
     def test_SEC18_confidential_aggregation(self):
         self.earning()

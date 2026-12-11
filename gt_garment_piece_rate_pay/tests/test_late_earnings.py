@@ -47,6 +47,9 @@ class TestLateEarnings(FinancialCase):
         self.assertEqual(sheet.prior_period_entry_count,1)
         self.assertEqual(sheet.prior_period_earnings,old.amount)
         self.assertEqual(len(old.allocation_ids.filtered(lambda a:a.state!='released')),1)
+        self.assertTrue(sheet.action_open_refresh()['context']['default_include_prior_unallocated'])
+        with self.assertRaises(ValidationError):
+            sheet.action_refresh(include_prior_unallocated=False)
 
     def test_LE07_LE08_LE09_supplementary(self):
         earning = self.earning()

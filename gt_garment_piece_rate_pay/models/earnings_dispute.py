@@ -114,6 +114,7 @@ class EarningsDispute(models.Model):
             self._validate_evidence()
         return result
 
+    @atomic
     def action_start_investigation(self, responsible_id=None):
         authorize(self)
         if self.state not in ('open', 'in_review'):
