@@ -11,8 +11,8 @@ class BundleOperation(models.Model):
     _check_company_auto = True
 
     bundle_id = fields.Many2one('gt.gpr.bundle', required=True, ondelete='restrict', index=True, check_company=True)
-    company_id = fields.Many2one(related='bundle_id.company_id', store=True, index=True)
-    product_id = fields.Many2one(related='bundle_id.product_id', store=True)
+    company_id = fields.Many2one(related='bundle_id.company_id', store=True, required=True, precompute=True, index=True)
+    product_id = fields.Many2one(related='bundle_id.product_id', store=True, required=True, precompute=True)
     operation_id = fields.Many2one('gt.gpr.operation', required=True, ondelete='restrict', check_company=True)
     source_style_operation_id = fields.Many2one('gt.gpr.style.operation', required=True, ondelete='restrict', check_company=True, domain="[('company_id', '=', company_id), ('product_id', '=', product_id)]")
     operation_name_snapshot = fields.Char(readonly=True)
