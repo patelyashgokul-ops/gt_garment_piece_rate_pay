@@ -24,6 +24,9 @@ class TestEarningsExceptions(QualityCase):
         e=self.production(rate=False);x=e.exception_ids[0]
         x.action_start_review(self.users['payroll'].id);x.action_start_review(self.users['payroll'].id)
         self.assertEqual(x.state,'in_review');self.assertEqual(len(x.activity_ids),1)
+        wizard=self.as_role('gt.gpr.exception.resolution.wizard','payroll').create(dict(company_id=self.company.id,mode='assign',exception_id=x.id,responsible_id=self.users['payroll'].id))
+        wizard.action_resolve()
+        self.assertEqual(x.responsible_id,self.users['payroll']);self.assertEqual(len(x.activity_ids),1)
         with self.assertRaises(ValidationError):x.action_start_review(self.users['operator'].id)
 
     def test_X06_X10_compensation(self):

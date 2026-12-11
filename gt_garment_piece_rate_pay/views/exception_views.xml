@@ -23,6 +23,7 @@
     <field name="arch" type="xml">
       <form create="0" edit="0" delete="0">
         <header>
+          <button name="action_assignment_wizard" type="object" string="Assign Responsible" groups="gt_garment_piece_rate_pay.group_payroll,gt_garment_piece_rate_pay.group_manager" invisible="state == 'resolved'"/>
           <button name="action_start_review" type="object" string="Start Review" groups="gt_garment_piece_rate_pay.group_payroll,gt_garment_piece_rate_pay.group_manager" invisible="state == 'resolved'"/>
           <button name="action_resolution_wizard" type="object" string="Resolve with Evidence" groups="gt_garment_piece_rate_pay.group_manager" invisible="state == 'resolved'"/>
           <button name="action_open_source" type="object" string="Open Production"/>

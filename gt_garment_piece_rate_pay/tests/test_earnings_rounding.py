@@ -3,6 +3,16 @@ from .quality_common import QualityCase
 
 
 class TestEarningsRounding(QualityCase):
+    def test_currency_increment_has_no_binary_tail_in_ledger(self):
+        self.company.currency_id.rounding=.05
+        e=self.production(qty=3,rate_amount=.05)
+        for _attempt in range(3):self.review(e,1)
+        self.env.flush_all()
+        self.env.cr.execute('SELECT sum(amount)::text FROM gt_gpr_earning_entry WHERE work_entry_id=%s',[e.id])
+        from decimal import Decimal
+        self.assertEqual(Decimal(self.env.cr.fetchone()[0]),Decimal('.15'))
+        self.assertEqual(self.ledger(e).mapped('amount'),[.05,.05,.05])
+
     def test_E30_live_rounding_cannot_reround_historical_credit(self):
         e=self.production(qty=10,rate_amount=.027)
         self.review(e,1)

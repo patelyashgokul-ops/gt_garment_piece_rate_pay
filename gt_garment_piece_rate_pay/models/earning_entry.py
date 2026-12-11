@@ -2,7 +2,7 @@ from decimal import Decimal
 from uuid import uuid4
 from odoo import api, fields, models
 from odoo.exceptions import ValidationError
-from odoo.tools.float_utils import float_round
+from odoo.tools.float_utils import float_round, float_repr
 from .quality_common import source_values
 
 
@@ -85,8 +85,13 @@ class EarningEntry(models.Model):
         rate = Decimal(str(snapshot.rate_amount_snapshot))
         basis = snapshot.rate_basis_qty_snapshot
         raw = Decimal(event.accepted_quantity) * rate / basis
-        target = Decimal(str(float_round(float(Decimal(cumulative) * rate / basis),
-                            precision_rounding=snapshot.currency_rounding_snapshot, rounding_method='HALF-UP')))
+        increment = Decimal(str(snapshot.currency_rounding_snapshot)).normalize()
+        digits = max(0, -increment.as_tuple().exponent)
+        rounded = float_round(float(Decimal(cumulative) * rate / basis),
+                              precision_rounding=snapshot.currency_rounding_snapshot, rounding_method='HALF-UP')
+        # Match Monetary's fixed-decimal serialization with historical precision,
+        # stripping binary tails such as 0.15000000000000002 before allocation.
+        target = Decimal(float_repr(rounded, digits))
         amount = target - sum((Decimal(str(p.amount)) for p in previous), Decimal(0))
         if amount < 0:
             raise ValidationError('Historical standard credit cannot be negative.')

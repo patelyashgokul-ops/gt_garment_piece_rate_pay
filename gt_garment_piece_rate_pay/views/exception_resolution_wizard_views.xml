@@ -7,9 +7,11 @@
       <form string="Record Exception Evidence">
         <group>
           <field name="company_id"/>
+          <field name="mode" readonly="1"/>
           <field name="exception_id"/>
           <field name="quality_review_id"/>
-          <field name="resolution_notes"/>
+          <field name="responsible_id" invisible="mode != 'assign'" required="mode == 'assign'"/>
+          <field name="resolution_notes" required="mode != 'assign'"/>
           <field name="resolution_reference"/>
         </group>
         <footer>

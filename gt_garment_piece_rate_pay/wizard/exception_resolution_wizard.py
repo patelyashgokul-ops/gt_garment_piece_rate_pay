@@ -1,5 +1,6 @@
 from odoo import fields, models, _
 from odoo.exceptions import AccessError
+from ..models.bundle import require_role
 
 
 class ExceptionResolutionWizard(models.TransientModel):
@@ -10,7 +11,9 @@ class ExceptionResolutionWizard(models.TransientModel):
     company_id = fields.Many2one('res.company', required=True, default=lambda self: self.env.company)
     exception_id = fields.Many2one('gt.gpr.exception', check_company=True)
     quality_review_id = fields.Many2one('gt.gpr.quality.review', check_company=True)
-    resolution_notes = fields.Text(required=True)
+    mode = fields.Selection([('resolve', 'Record Resolution or Dispute'), ('assign', 'Assign Responsible User')], required=True, default='resolve')
+    responsible_id = fields.Many2one('res.users', domain="[('company_ids', 'in', [company_id])]")
+    resolution_notes = fields.Text()
     resolution_reference = fields.Char()
 
     def action_resolve(self):
@@ -18,7 +21,11 @@ class ExceptionResolutionWizard(models.TransientModel):
         self.check_access('read')
         if self.create_uid != self.env.user:
             raise AccessError(_('Only the wizard owner may submit this resolution.'))
-        if self.quality_review_id and not self.exception_id:
+        if self.mode == 'assign':
+            self.exception_id.ensure_one()
+            self.responsible_id.ensure_one()
+            self.exception_id.action_start_review(self.responsible_id.id)
+        elif self.quality_review_id and not self.exception_id:
             self.quality_review_id.action_report_dispute(self.resolution_notes)
         else:
             self.exception_id.ensure_one()
@@ -32,6 +39,13 @@ class ExceptionResolutionWizard(models.TransientModel):
 
 class ExceptionActions(models.Model):
     _inherit = 'gt.gpr.exception'
+
+    def action_assignment_wizard(self):
+        self.ensure_one()
+        require_role(self.env, ('payroll', 'manager'))
+        self.check_access('read')
+        return {'type': 'ir.actions.act_window', 'res_model': 'gt.gpr.exception.resolution.wizard', 'view_mode': 'form', 'target': 'new',
+                'context': {'default_mode': 'assign', 'default_exception_id': self.id, 'default_company_id': self.company_id.id}}
 
     def action_resolution_wizard(self):
         self.ensure_one()
