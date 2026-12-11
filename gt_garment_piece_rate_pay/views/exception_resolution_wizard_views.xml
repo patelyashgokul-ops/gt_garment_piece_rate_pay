@@ -1,0 +1,21 @@
+<?xml version='1.0' encoding='utf-8'?>
+<odoo>
+  <record id="view_exception_resolution_wizard_form" model="ir.ui.view">
+    <field name="name">gt.gpr.exception.resolution.wizard.form</field>
+    <field name="model">gt.gpr.exception.resolution.wizard</field>
+    <field name="arch" type="xml">
+      <form string="Resolve Exception">
+        <group>
+          <field name="company_id"/>
+          <field name="exception_id"/>
+          <field name="resolution_notes"/>
+          <field name="resolution_reference"/>
+        </group>
+        <footer>
+          <button name="action_resolve" type="object" string="Resolve Exception" class="btn-primary"/>
+          <button special="cancel" string="Cancel"/>
+        </footer>
+      </form>
+    </field>
+  </record>
+</odoo>

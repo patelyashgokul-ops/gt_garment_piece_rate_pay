@@ -15,3 +15,4 @@ from . import rate_snapshot
 from . import earning_entry
 from . import exception
 from . import quality_integration
+from . import evidence_attachment

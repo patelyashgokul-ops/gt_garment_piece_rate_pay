@@ -1,0 +1,27 @@
+<?xml version='1.0' encoding='utf-8'?>
+<odoo>
+  <record id="view_rate_resolution_wizard_form" model="ir.ui.view">
+    <field name="name">gt.gpr.rate.resolution.wizard.form</field>
+    <field name="model">gt.gpr.rate.resolution.wizard</field>
+    <field name="arch" type="xml">
+      <form string="Resolve Historical Rate">
+        <group>
+          <field name="company_id"/>
+          <field name="work_entry_id"/>
+          <field name="resolution_notes"/>
+          <field name="resolution_reference"/>
+        </group>
+        <footer>
+          <button name="action_resolve" type="object" string="Resolve Historical Rate" class="btn-primary"/>
+          <button special="cancel" string="Cancel"/>
+        </footer>
+      </form>
+    </field>
+  </record>
+  <record id="action_rate_resolution_wizard" model="ir.actions.act_window">
+    <field name="name">Resolve Historical Rate</field>
+    <field name="res_model">gt.gpr.rate.resolution.wizard</field>
+    <field name="view_mode">form</field>
+    <field name="target">new</field>
+  </record>
+</odoo>

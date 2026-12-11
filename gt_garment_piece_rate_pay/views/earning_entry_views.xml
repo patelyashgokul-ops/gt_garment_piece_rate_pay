@@ -1,0 +1,102 @@
+<?xml version='1.0' encoding='utf-8'?>
+<odoo>
+  <record id="view_earning_entry_list" model="ir.ui.view">
+    <field name="name">gt.gpr.earning.entry.list</field>
+    <field name="model">gt.gpr.earning.entry</field>
+    <field name="arch" type="xml">
+      <list create="0" edit="0" delete="0">
+        <field name="name"/>
+        <field name="worker_id"/>
+        <field name="work_date"/>
+        <field name="acceptance_date"/>
+        <field name="earning_date"/>
+        <field name="bundle_id"/>
+        <field name="product_id"/>
+        <field name="operation_id"/>
+        <field name="accepted_quantity"/>
+        <field name="rate_amount_snapshot"/>
+        <field name="rate_basis_qty_snapshot"/>
+        <field name="currency_id"/>
+        <field name="amount"/>
+        <field name="source_type"/>
+        <field name="state"/>
+      </list>
+    </field>
+  </record>
+  <record id="view_earning_entry_form" model="ir.ui.view">
+    <field name="name">gt.gpr.earning.entry.form</field>
+    <field name="model">gt.gpr.earning.entry</field>
+    <field name="arch" type="xml">
+      <form create="0" edit="0" delete="0">
+        <header>
+          <field name="state" widget="statusbar"/>
+        </header>
+        <sheet>
+          <div class="alert alert-info">Cumulative target uses the immutable historical rate and currency rounding. This event receives the target less prior immutable standard credits.</div>
+          <group col="4">
+            <field name="name" readonly="1"/>
+            <field name="company_id" readonly="1"/>
+            <field name="currency_id" readonly="1"/>
+            <field name="worker_id" readonly="1"/>
+            <field name="work_entry_id" readonly="1"/>
+            <field name="bundle_id" readonly="1"/>
+            <field name="bundle_operation_id" readonly="1"/>
+            <field name="product_id" readonly="1"/>
+            <field name="operation_id" readonly="1"/>
+            <field name="production_line_id" readonly="1"/>
+            <field name="production_order_id" readonly="1"/>
+            <field name="rate_snapshot_id" readonly="1"/>
+            <field name="rate_id" readonly="1"/>
+            <field name="source_quality_review_id" readonly="1"/>
+            <field name="source_rework_id" readonly="1"/>
+            <field name="source_type" readonly="1"/>
+            <field name="source_event_key" readonly="1"/>
+            <field name="event_sequence" readonly="1"/>
+            <field name="work_date" readonly="1"/>
+            <field name="acceptance_date" readonly="1"/>
+            <field name="earning_date" readonly="1"/>
+            <field name="accepted_quantity" readonly="1"/>
+            <field name="cumulative_accepted_quantity" readonly="1"/>
+            <field name="rate_amount_snapshot" readonly="1"/>
+            <field name="rate_basis_qty_snapshot" readonly="1"/>
+            <field name="unrounded_amount" readonly="1"/>
+            <field name="rounding_adjustment" readonly="1"/>
+            <field name="amount" readonly="1"/>
+            <field name="created_at" readonly="1"/>
+            <field name="created_by" readonly="1"/>
+          </group>
+        </sheet>
+      </form>
+    </field>
+  </record>
+  <record id="view_earning_entry_search" model="ir.ui.view">
+    <field name="name">gt.gpr.earning.entry.search</field>
+    <field name="model">gt.gpr.earning.entry</field>
+    <field name="arch" type="xml">
+      <search>
+        <field name="worker_id"/>
+        <field name="product_id"/>
+        <field name="operation_id"/>
+        <field name="company_id"/>
+        <field name="production_line_id"/>
+        <filter name="today" string="Today" domain="[('earning_date', '=', context_today().strftime('%Y-%m-%d'))]"/>
+        <filter name="week" string="Current Week" domain="[('earning_date', '&gt;=', (context_today() - relativedelta(days=context_today().weekday())).strftime('%Y-%m-%d'))]"/>
+        <filter name="month" string="Current Month" domain="[('earning_date', '&gt;=', context_today().replace(day=1).strftime('%Y-%m-%d'))]"/>
+        <filter name="initial" string="Initial Acceptance" domain="[('source_type','=','initial_acceptance')]"/>
+        <filter name="recovery" string="Rework Recovery" domain="[('source_type','=','rework_recovery')]"/>
+        <filter name="by_worker_id" string="Worker Id" context="{'group_by': 'worker_id'}"/>
+        <filter name="by_product_id" string="Product Id" context="{'group_by': 'product_id'}"/>
+        <filter name="by_operation_id" string="Operation Id" context="{'group_by': 'operation_id'}"/>
+        <filter name="by_company_id" string="Company Id" context="{'group_by': 'company_id'}"/>
+        <filter name="by_production_line_id" string="Production Line Id" context="{'group_by': 'production_line_id'}"/>
+        <filter name="by_work_date" string="Work Date" context="{'group_by': 'work_date'}"/>
+        <filter name="by_earning_date" string="Earning Date" context="{'group_by': 'earning_date'}"/>
+      </search>
+    </field>
+  </record>
+  <record id="action_earning_entry" model="ir.actions.act_window">
+    <field name="name">Earnings Ledger</field>
+    <field name="res_model">gt.gpr.earning.entry</field>
+    <field name="view_mode">list,form</field>
+  </record>
+</odoo>

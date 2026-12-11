@@ -1,0 +1,12 @@
+<?xml version='1.0' encoding='utf-8'?>
+<odoo>
+  <menuitem id="menu_quality_review" name="Quality Reviews" parent="menu_production" action="action_quality_review" sequence="40"/>
+  <menuitem id="menu_rework" name="Rework" parent="menu_production" action="action_rework" sequence="40"/>
+  <menuitem id="menu_exception" name="Exceptions" parent="menu_production" action="action_exception" sequence="40"/>
+  <menuitem id="menu_fast_quality" name="Inspect Production" parent="menu_production" action="action_quality_review_wizard" groups="gt_garment_piece_rate_pay.group_quality,gt_garment_piece_rate_pay.group_manager"/>
+  <menuitem id="menu_assign_rework" name="Assign Rework" parent="menu_production" action="action_rework_wizard" groups="gt_garment_piece_rate_pay.group_supervisor,gt_garment_piece_rate_pay.group_manager"/>
+  <menuitem id="menu_rejection_reason" name="Rejection Reasons" parent="menu_configuration" action="action_rejection_reason" groups="gt_garment_piece_rate_pay.group_manager"/>
+  <menuitem id="menu_earnings" name="Earnings" parent="menu_root" groups="gt_garment_piece_rate_pay.group_payroll,gt_garment_piece_rate_pay.group_manager"/>
+  <menuitem id="menu_earning_entry" name="Earnings Ledger" parent="menu_earnings" action="action_earning_entry" groups="gt_garment_piece_rate_pay.group_payroll,gt_garment_piece_rate_pay.group_manager"/>
+  <menuitem id="menu_resolve_rate" name="Resolve Historical Rate" parent="menu_earnings" action="action_rate_resolution_wizard" groups="gt_garment_piece_rate_pay.group_manager"/>
+</odoo>

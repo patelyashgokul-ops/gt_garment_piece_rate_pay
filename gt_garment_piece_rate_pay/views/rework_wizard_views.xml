@@ -1,0 +1,33 @@
+<?xml version='1.0' encoding='utf-8'?>
+<odoo>
+  <record id="view_rework_wizard_form" model="ir.ui.view">
+    <field name="name">gt.gpr.rework.wizard.form</field>
+    <field name="model">gt.gpr.rework.wizard</field>
+    <field name="arch" type="xml">
+      <form string="Apply Rework Action">
+        <group>
+          <field name="company_id"/>
+          <field name="mode"/>
+          <field name="rework_id"/>
+          <field name="source_quality_review_id"/>
+          <field name="rework_worker_id"/>
+          <field name="requested_quantity"/>
+          <field name="accepted_quantity"/>
+          <field name="rejected_quantity"/>
+          <field name="work_date"/>
+          <field name="notes"/>
+        </group>
+        <footer>
+          <button name="action_apply" type="object" string="Apply Rework Action" class="btn-primary"/>
+          <button special="cancel" string="Cancel"/>
+        </footer>
+      </form>
+    </field>
+  </record>
+  <record id="action_rework_wizard" model="ir.actions.act_window">
+    <field name="name">Apply Rework Action</field>
+    <field name="res_model">gt.gpr.rework.wizard</field>
+    <field name="view_mode">form</field>
+    <field name="target">new</field>
+  </record>
+</odoo>

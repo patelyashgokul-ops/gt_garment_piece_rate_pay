@@ -1,0 +1,40 @@
+<?xml version='1.0' encoding='utf-8'?>
+<odoo>
+  <record id="view_quality_review_wizard_form" model="ir.ui.view">
+    <field name="name">gt.gpr.quality.review.wizard.form</field>
+    <field name="model">gt.gpr.quality.review.wizard</field>
+    <field name="arch" type="xml">
+      <form string="Confirm Inspection">
+        <group>
+          <field name="company_id"/>
+          <field name="work_entry_id"/>
+          <field name="bundle_id"/>
+          <field name="worker_id"/>
+          <field name="product_id"/>
+          <field name="operation_id"/>
+          <field name="completed_quantity"/>
+          <field name="previously_accepted_quantity"/>
+          <field name="previously_rejected_quantity"/>
+          <field name="pending_quantity"/>
+          <field name="inspected_quantity"/>
+          <field name="accepted_quantity"/>
+          <field name="rejected_quantity"/>
+          <field name="rejection_reason_id"/>
+          <field name="inspection_notes"/>
+          <field name="inspection_date"/>
+          <field name="request_token"/>
+        </group>
+        <footer>
+          <button name="action_confirm" type="object" string="Confirm Inspection" class="btn-primary"/>
+          <button special="cancel" string="Cancel"/>
+        </footer>
+      </form>
+    </field>
+  </record>
+  <record id="action_quality_review_wizard" model="ir.actions.act_window">
+    <field name="name">Confirm Inspection</field>
+    <field name="res_model">gt.gpr.quality.review.wizard</field>
+    <field name="view_mode">form</field>
+    <field name="target">new</field>
+  </record>
+</odoo>

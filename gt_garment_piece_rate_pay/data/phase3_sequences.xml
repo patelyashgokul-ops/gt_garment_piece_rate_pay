@@ -1,0 +1,24 @@
+<?xml version='1.0' encoding='utf-8'?>
+<odoo>
+  <record id="seq_quality_review" model="ir.sequence">
+    <field name="name">Garment quality.review</field>
+    <field name="code">gt.gpr.quality.review</field>
+    <field name="prefix">GPR/Q/%(year)s/</field>
+    <field name="padding">6</field>
+    <field name="company_id" eval="False"/>
+  </record>
+  <record id="seq_rework" model="ir.sequence">
+    <field name="name">Garment rework</field>
+    <field name="code">gt.gpr.rework</field>
+    <field name="prefix">GPR/R/%(year)s/</field>
+    <field name="padding">6</field>
+    <field name="company_id" eval="False"/>
+  </record>
+  <record id="seq_earning_entry" model="ir.sequence">
+    <field name="name">Garment earning.entry</field>
+    <field name="code">gt.gpr.earning.entry</field>
+    <field name="prefix">GPR/E/%(year)s/</field>
+    <field name="padding">6</field>
+    <field name="company_id" eval="False"/>
+  </record>
+</odoo>

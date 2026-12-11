@@ -1,0 +1,63 @@
+<?xml version='1.0' encoding='utf-8'?>
+<odoo>
+  <record id="rule_p3_rejection_reason" model="ir.access">
+    <field name="name">Phase 3 rejection_reason company isolation</field>
+    <field name="model_id" ref="model_gt_gpr_rejection_reason"/>
+    <field name="operation">crud</field>
+    <field name="domain">[('company_id', 'in', company_ids)]</field>
+  </record>
+  <record id="rule_p3_quality_review" model="ir.access">
+    <field name="name">Phase 3 quality_review company isolation</field>
+    <field name="model_id" ref="model_gt_gpr_quality_review"/>
+    <field name="operation">crud</field>
+    <field name="domain">[('company_id', 'in', company_ids)]</field>
+  </record>
+  <record id="rule_p3_rework" model="ir.access">
+    <field name="name">Phase 3 rework company isolation</field>
+    <field name="model_id" ref="model_gt_gpr_rework"/>
+    <field name="operation">crud</field>
+    <field name="domain">[('company_id', 'in', company_ids)]</field>
+  </record>
+  <record id="rule_p3_rate_snapshot" model="ir.access">
+    <field name="name">Phase 3 rate_snapshot company isolation</field>
+    <field name="model_id" ref="model_gt_gpr_rate_snapshot"/>
+    <field name="operation">crud</field>
+    <field name="domain">[('company_id', 'in', company_ids)]</field>
+  </record>
+  <record id="rule_p3_earning_entry" model="ir.access">
+    <field name="name">Phase 3 earning_entry company isolation</field>
+    <field name="model_id" ref="model_gt_gpr_earning_entry"/>
+    <field name="operation">crud</field>
+    <field name="domain">[('company_id', 'in', company_ids)]</field>
+  </record>
+  <record id="rule_p3_exception" model="ir.access">
+    <field name="name">Phase 3 exception company isolation</field>
+    <field name="model_id" ref="model_gt_gpr_exception"/>
+    <field name="operation">crud</field>
+    <field name="domain">[('company_id', 'in', company_ids)] if user.has_group('gt_garment_piece_rate_pay.group_payroll') or user.has_group('gt_garment_piece_rate_pay.group_manager') else [('company_id', 'in', company_ids), ('exception_category', '=', 'operational')]</field>
+  </record>
+  <record id="rule_p3_quality_review_wizard" model="ir.access">
+    <field name="name">Phase 3 quality_review_wizard company isolation</field>
+    <field name="model_id" ref="model_gt_gpr_quality_review_wizard"/>
+    <field name="operation">crud</field>
+    <field name="domain">[('company_id', 'in', company_ids), ('create_uid', '=', user.id)]</field>
+  </record>
+  <record id="rule_p3_rework_wizard" model="ir.access">
+    <field name="name">Phase 3 rework_wizard company isolation</field>
+    <field name="model_id" ref="model_gt_gpr_rework_wizard"/>
+    <field name="operation">crud</field>
+    <field name="domain">[('company_id', 'in', company_ids), ('create_uid', '=', user.id)]</field>
+  </record>
+  <record id="rule_p3_rate_resolution_wizard" model="ir.access">
+    <field name="name">Phase 3 rate_resolution_wizard company isolation</field>
+    <field name="model_id" ref="model_gt_gpr_rate_resolution_wizard"/>
+    <field name="operation">crud</field>
+    <field name="domain">[('company_id', 'in', company_ids), ('create_uid', '=', user.id)]</field>
+  </record>
+  <record id="rule_p3_exception_resolution_wizard" model="ir.access">
+    <field name="name">Phase 3 exception_resolution_wizard company isolation</field>
+    <field name="model_id" ref="model_gt_gpr_exception_resolution_wizard"/>
+    <field name="operation">crud</field>
+    <field name="domain">[('company_id', 'in', company_ids), ('create_uid', '=', user.id)]</field>
+  </record>
+</odoo>
