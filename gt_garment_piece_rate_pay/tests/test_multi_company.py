@@ -1,10 +1,7 @@
-import threading
 import logging
-import faulthandler
 from pathlib import Path
 from uuid import uuid4
 
-from psycopg2.errors import SerializationFailure
 from odoo import api, Command, SUPERUSER_ID
 from odoo.exceptions import AccessError, UserError, ValidationError
 from odoo.tests import new_test_user, TransactionCase, tagged
@@ -50,19 +47,16 @@ class TestMultiCompany(GPRCase):
 @tagged('post_install', '-at_install')
 class TestConcurrency(TransactionCase):
     def test_t46_concurrent_approval(self):
-        """Real committed fixtures and concurrent independent DB transactions.
-
-        All committed records stay in the isolated test DB as concurrency evidence.
-        Do not commit the TransactionCase cursor or its ordinary fixtures.
-        """
+        """Two processes, real ORM transactions and simultaneous stale snapshots."""
+        import json
+        import subprocess
+        import sys
+        from concurrent.futures import ThreadPoolExecutor
+        import odoo
+        from odoo.tools import config
         registry=self.env.registry
-        trace_path=Path(__file__).resolve().parents[1]/'.test'/'concurrency_threads.log'
-        trace_path.parent.mkdir(exist_ok=True)
-        trace_file=self.enterContext(trace_path.open('w',encoding='utf-8'))
-        faulthandler.dump_traceback_later(15,file=trace_file)
-        self.addCleanup(faulthandler.cancel_dump_traceback_later)
         self.enterContext(mute_logger('odoo.sql_db'))
-        self.assertTrue(self.cr.dbname.startswith('gpr_p1_test_'),'Concurrency fixtures require a disposable GPR test database')
+        self.assertTrue(self.cr.dbname.startswith('gpr_p1_test_'))
         token=uuid4().hex
         with registry.cursor() as cr:
             cr.execute("SET LOCAL lock_timeout = '10s'")
@@ -74,71 +68,58 @@ class TestConcurrency(TransactionCase):
                 company_id=company.id,company_ids=[Command.set(company.ids)])
             operation=env['gt.gpr.operation'].create({'name':'Concurrent operation','company_id':company.id})
             rates=env['gt.gpr.rate'].with_user(manager).create([
-                {'company_id':company.id,'operation_id':operation.id,'date_start':'2026-01-01','rate_amount':1,'agreement_reference':'Concurrency evidence'} for _ in range(2)])
+                {'company_id':company.id,'operation_id':operation.id,'date_start':'2026-01-01',
+                 'rate_amount':1,'agreement_reference':'Concurrency evidence'} for _ in range(2)])
             ids=rates.ids
             company_id,manager_id=company.id,manager.id
             cr.commit()
-        barrier=threading.Barrier(2,timeout=20)
-        results=[]
-        backends=set()
-        result_lock=threading.Lock()
-        # Initialize environments on the test thread: Odoo holds its registry
-        # construction lock while post-install tests run. Each session still has
-        # its own real cursor, connection, transaction and cache; no TestCursor.
-        sessions=[]
+        evidence=Path(__file__).resolve().parents[1]/'.test'
+        evidence.mkdir(exist_ok=True)
+        worker=Path(__file__).with_name('concurrency_worker.py')
+        processes=[]
+        def cleanup(process):
+            if process.poll() is None:
+                process.kill()
+                process.communicate(timeout=10)
         for rate_id in ids:
-            cr=registry.cursor()
-            worker_env=api.Environment(cr,manager_id,{'allowed_company_ids':[company_id]})
-            cr.rollback()
-            sessions.append((rate_id,cr,worker_env))
-
-        def approve(rate_id, cr, env):
-            try:
-                for attempt in range(3):
-                    try:
-                        cr.execute("SET LOCAL lock_timeout = '10s'")
-                        cr.execute("SELECT pg_backend_pid(), current_setting('transaction_isolation')")
-                        pid,isolation=cr.fetchone()
-                        if isolation != 'repeatable read':
-                            raise AssertionError(f'Unexpected isolation: {isolation}')
-                        if attempt==0:
-                            with result_lock:
-                                backends.add(pid)
-                        rec=env['gt.gpr.rate'].browse(rate_id)
-                        # Both transactions establish a snapshot before locking.
-                        self.assertEqual(rec.state,'draft')
-                        if attempt==0:
-                            barrier.wait()
-                        rec.action_approve()
-                        cr.commit()
-                        outcome='approved'
-                        break
-                    except SerializationFailure:
-                        cr.rollback()
-                        continue
-                    except ValidationError:
-                        outcome='overlap_rejected'
-                        break
-                else:
-                    outcome='retry_exhausted'
-            except Exception as exc:
-                outcome=f'{type(exc).__name__}: {exc}'
-            finally:
-                cr.close()
-            with result_lock:
-                results.append(outcome)
-
-        threads=[threading.Thread(target=approve,args=session,daemon=True) for session in sessions]
-        for thread in threads:
-            thread.start()
-        for thread in threads:
-            thread.join(45)
-        self.assertTrue(all(not t.is_alive() for t in threads),'Approval transactions did not finish')
-        self.assertCountEqual(results,['approved','overlap_rejected'])
-        self.assertEqual(len(backends),2,'Concurrency must use two independent PostgreSQL connections')
-        _logger.info('GPR concurrent approval: two independent PostgreSQL backends; isolation=repeatable read; outcomes=%s',sorted(results))
+            cmd=[sys.executable,str(worker),'--source',str(Path(odoo.__file__).resolve().parents[1]),
+                 '--config',config['config'],'--database',self.cr.dbname,'--user',str(manager_id),
+                 '--company',str(company_id),'--rate',str(rate_id),'--data',str(evidence/'data'),
+                 '--log',str(evidence/f'concurrency_{token}_{rate_id}.log')]
+            process=subprocess.Popen(cmd,stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.PIPE,
+                                     text=True,encoding='utf-8',errors='replace')
+            processes.append(process)
+            self.addCleanup(cleanup,process)
+        def ready(process):
+            while line:=process.stdout.readline():
+                if line.startswith('GPR_READY '):
+                    return json.loads(line.removeprefix('GPR_READY '))
+            raise AssertionError('Approval worker exited before its snapshot barrier')
+        pool=ThreadPoolExecutor(max_workers=2)
+        pending=[pool.submit(ready,p) for p in processes]
+        try:
+            snapshots=[future.result(timeout=60) for future in pending]
+        finally:
+            if not all(future.done() for future in pending):
+                for process in processes:
+                    cleanup(process)
+            pool.shutdown(wait=True)
+        self.assertEqual(len({s['backend'] for s in snapshots}),2)
+        for process in processes:
+            process.stdin.write('GO\n')
+            process.stdin.flush()
+            process.stdin.close()
+            process.stdin=None
+        results=[]
+        for process in processes:
+            output,stderr=process.communicate(timeout=60)
+            self.assertEqual(process.returncode,0,stderr[-2000:])
+            messages=[json.loads(line.removeprefix('GPR_RESULT ')) for line in output.splitlines() if line.startswith('GPR_RESULT ')]
+            self.assertEqual(len(messages),1,output[-2000:])
+            results.extend(messages)
+        self.assertCountEqual([r['status'] for r in results],['approved','overlap_rejected'])
+        self.assertGreaterEqual(sum(r['retries'] for r in results),1)
+        _logger.info('GPR concurrent approval: two independent PostgreSQL backends; isolation=repeatable read; results=%s',results)
         with registry.cursor() as cr:
             env=api.Environment(cr,manager_id,{'allowed_company_ids':[company_id]})
-            states=env['gt.gpr.rate'].browse(ids).mapped('state')
-            self.assertCountEqual(states,['approved','draft'])
-
+            self.assertCountEqual(env['gt.gpr.rate'].browse(ids).mapped('state'),['approved','draft'])

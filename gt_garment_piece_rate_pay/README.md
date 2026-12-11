@@ -78,8 +78,11 @@ The runner reads existing configuration without printing secrets, uses a separat
 data directory, accepts only marked disposable databases, and never drops any
 database. `fresh` rejects existing databases. `test`/`upgrade` upgrade this addon
 and run selected Odoo-discovered tests. Logs and machine-readable outcomes remain
-in `.test/`. The concurrency test uses committed fixtures in separate cursors
-only within the isolated test DB. Tests are tagged post-install.
+in `.test/`. The concurrency test uses committed fixtures and two independent
+Python/Odoo processes with distinct PostgreSQL backends and synchronized
+repeatable-read snapshots. This permits real commit/retry testing despite Odoo
+holding its in-process registry lock around post-install tests. These fixtures
+remain only in the isolated test DB. Tests are tagged post-install.
 
 See `.test/PHASE1_REPORT.md` and `.test/traceability.csv` for executed results.
 UI verification uses server-side view processing and role-specific metadata,

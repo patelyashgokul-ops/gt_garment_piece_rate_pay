@@ -179,12 +179,21 @@ class TestPieceRates(GPRCase):
 
     def test_t40_currency_rounding(self):
         rate=self.rate(rate_amount=0.335)
-        self.assertEqual(rate._calculate_amount(3)['amount'],self.company.currency_id.round(1.005))
+        self.assertEqual(rate._calculate_amount(3)['unrounded_amount'],Decimal('1.005'))
+        self.assertEqual(rate._calculate_amount(3)['amount'],1.01)
         rate.rate_amount=0.000001
         self.assertEqual(rate._calculate_amount(1000000)['amount'],1)
         for qty in (-1,0.5,float('nan'),float('inf')):
             with self.assertRaises(ValidationError):
                 rate._calculate_amount(qty)
+        zero=self.env['res.currency'].create({'name':'GZ0','symbol':'Z','rounding':1})
+        self.company.currency_id=zero
+        rate.rate_amount=2.5
+        self.assertEqual(rate._calculate_amount(1)['amount'],3)
+        nickel=self.env['res.currency'].create({'name':'GN5','symbol':'N','rounding':0.05})
+        self.company.currency_id=nickel
+        rate.rate_amount=1.025
+        self.assertEqual(rate._calculate_amount(1)['amount'],1.05)
 
     def test_cancelled_and_draft_ineligible(self):
         self.rate()
