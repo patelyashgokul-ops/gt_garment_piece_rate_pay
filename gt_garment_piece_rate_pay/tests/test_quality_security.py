@@ -61,6 +61,10 @@ class TestQualitySecurity(QualityCase):
         attachment=message.attachment_ids
         self.assertEqual(attachment.res_model,q._name);self.assertEqual(attachment.res_id,q.id)
         self.assertFalse(attachment.public);self.assertEqual(attachment.company_id,self.company)
+        staged=self.as_role('ir.attachment','quality').create(dict(name='Composer evidence',raw=b'Owned staged evidence',res_model='mail.compose.message',res_id=0))
+        staged_message=q.with_context(mail_notify_force_send=False).message_post(body='Authorized staged evidence',attachment_ids=staged.ids,subtype_xmlid='mail.mt_note')
+        self.assertEqual(staged_message.attachment_ids,staged)
+        self.assertEqual(staged.res_model,q._name);self.assertEqual(staged.res_id,q.id)
         financial=self.as_role('ir.attachment','manager').create(dict(name='Confidential ledger evidence',raw=b'Financial secret',res_model='gt.gpr.earning.entry',res_id=self.ledger(e).id))
         with self.assertRaises(AccessError):q.with_context(mail_notify_force_send=False).message_post(body='Forbidden financial link',attachment_ids=financial.ids,subtype_xmlid='mail.mt_note')
 

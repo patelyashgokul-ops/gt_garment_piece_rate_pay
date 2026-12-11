@@ -49,6 +49,7 @@ class EvidenceAttachment(models.Model):
         return super().create(prepared)
 
     def write(self, values):
+        values = dict(values)
         for rec in self:
             if rec.res_model in EVIDENCE:
                 rec.check_access('write')
@@ -57,7 +58,14 @@ class EvidenceAttachment(models.Model):
                 self._validate_garment_evidence(values, rec)
                 raise AccessError(_('Retain original evidence; attach additional evidence instead of replacing it.'))
             if values.get('res_model') in EVIDENCE:
-                raise AccessError(_('Create private evidence directly against its authorized source.'))
+                if (rec.res_model not in ('mail.compose.message', 'mail.scheduled.message')
+                        or rec.create_uid.id != self.env.uid
+                        or set(values) - {'res_model', 'res_id', 'company_id', 'public', 'access_token'}):
+                    raise AccessError(_('Only owned staged composer evidence can be bound to an authorized source.'))
+                rec.sudo(False).check_access('write')
+                self._validate_garment_evidence(values, rec)
+                source = self.env[values['res_model']].sudo(False).browse(values['res_id'])
+                values.update(company_id=source.company_id.id, public=False, access_token=False)
         return super().write(values)
 
     def unlink(self):
@@ -73,7 +81,7 @@ class EvidenceMessage(models.Model):
         """Never turn inaccessible evidence IDs into tokens on another thread."""
         for message in self.sudo():
             for attachment in message.attachment_ids:
-                if attachment.res_model not in EVIDENCE:
+                if message.model not in EVIDENCE and attachment.res_model not in EVIDENCE:
                     continue
                 attachment.sudo(False).check_access('read')
                 if (attachment.res_model, attachment.res_id) != (message.model, message.res_id):
@@ -81,6 +89,8 @@ class EvidenceMessage(models.Model):
 
     @api.model_create_multi
     def create(self, vals_list):
+        if not self.env.context.get('default_attachment_ids') and not any(vals.get('attachment_ids') for vals in vals_list):
+            return super().create(vals_list)
         with self.env.cr.savepoint():
             messages = super().create(vals_list)
             messages._validate_garment_attachments()
