@@ -1,7 +1,7 @@
 from uuid import uuid4
 from odoo import api, fields, models, _
 from odoo.exceptions import AccessError, ValidationError
-from ..models.bundle import require_role, positive_integer
+from ..models.bundle import require_role, positive_integer, production_today
 
 
 class ScanStation(models.TransientModel):
@@ -17,7 +17,7 @@ class ScanStation(models.TransientModel):
     bundle_operation_id = fields.Many2one('gt.gpr.bundle.operation', readonly=True)
     production_line_id = fields.Many2one(related='bundle_id.production_line_id', readonly=True)
     product_id = fields.Many2one(related='bundle_id.product_id', readonly=True)
-    work_date = fields.Date(required=True, default=fields.Date.context_today)
+    work_date = fields.Date(required=True, default=production_today)
     backdating_reason = fields.Text()
     submission_method = fields.Selection([('barcode_scan', 'Barcode Scan / Typed Barcode'), ('authorized_manual_entry', 'Authorized Manual Entry')], required=True, default='barcode_scan')
     completed_quantity = fields.Integer(string='4. Completed Pieces')
@@ -107,7 +107,7 @@ class ScanStation(models.TransientModel):
 
     def action_next_bundle(self):
         self._check_session()
-        self.write({'bundle_barcode': False, 'operation_barcode': False, 'bundle_id': False, 'bundle_operation_id': False, 'completed_quantity': 0, 'request_token': uuid4().hex, 'work_date': fields.Date.context_today(self), 'backdating_reason': False, 'feedback_message': False})
+        self.write({'bundle_barcode': False, 'operation_barcode': False, 'bundle_id': False, 'bundle_operation_id': False, 'completed_quantity': 0, 'request_token': uuid4().hex, 'work_date': production_today(self), 'backdating_reason': False, 'feedback_message': False})
         return self._display_action()
 
     def action_reset(self):

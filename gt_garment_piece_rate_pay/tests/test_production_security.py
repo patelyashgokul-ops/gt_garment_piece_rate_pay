@@ -1,4 +1,5 @@
 from pathlib import Path
+from freezegun import freeze_time
 from lxml import etree
 from odoo import Command
 from odoo.exceptions import AccessError, ValidationError
@@ -97,6 +98,15 @@ class TestProductionSecurity(ProductionCase):
         with self.assertRaises(AccessError): self.submit(b,submission_method='authorized_manual_entry')
         e = self.submit(b,role='supervisor',submission_method='authorized_manual_entry')
         self.assertEqual(e.submission_method,'authorized_manual_entry')
+
+    def test_timezone_context_cannot_backdate(self):
+        self.users['operator'].tz = 'Asia/Calcutta'
+        with freeze_time('2026-12-11 23:30:00'):
+            b = self.bundle(opened=True,production_date='2026-12-11')
+            model = self.as_role('gt.gpr.work.entry','operator').with_context(tz='UTC')
+            e = model.submit_production(self.company.id,self.worker.id,b.operation_ids.id,1,'business-date')
+            self.assertEqual(str(e.work_date),'2026-12-12')
+            with self.assertRaises(AccessError): model.submit_production(self.company.id,self.worker.id,b.operation_ids.id,1,'forged-timezone',work_date='2026-12-11')
 
     def test_R08_backend_ui_contracts(self):
         prefix = 'gt_garment_piece_rate_pay.'

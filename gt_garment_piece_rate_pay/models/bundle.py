@@ -24,6 +24,12 @@ def clean_context(record):
     return record.with_context({k: v for k, v in record.env.context.items() if not k.startswith('default_')})
 
 
+def production_today(record):
+    # RPC context timezone is user-controlled. Business authorization uses the
+    # authenticated user's configured timezone, falling back to UTC.
+    return fields.Date.context_today(record.with_context(tz=record.env.user.tz or 'UTC'))
+
+
 def production_lock(env, companies):
     """Same sorted revision guard as rate retirement; let Odoo retry stale snapshots.
 

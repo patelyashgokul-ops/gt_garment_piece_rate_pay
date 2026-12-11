@@ -1,7 +1,7 @@
 from uuid import uuid4
 from odoo import api, fields, models, _
 from odoo.exceptions import AccessError, UserError, ValidationError
-from .bundle import positive_integer, require_role, production_lock, clean_context
+from .bundle import positive_integer, require_role, production_lock, clean_context, production_today
 
 
 class WorkEntry(models.Model):
@@ -78,7 +78,7 @@ class WorkEntry(models.Model):
             raise ValidationError(_('A nonempty opaque request token is required.'))
         token = request_token.strip()
         try:
-            day = fields.Date.to_date(work_date) if work_date else fields.Date.context_today(self)
+            day = fields.Date.to_date(work_date) if work_date else production_today(self)
         except (ValueError, TypeError):
             raise ValidationError(_('Invalid work date.')) from None
         reason = (backdating_reason or '').strip()
@@ -105,7 +105,7 @@ class WorkEntry(models.Model):
                     or (previous.backdating_reason or '') != reason or (previous.notes or '') != (notes or '')):
                 raise ValidationError(_('Request token conflict: submission data differs.'))
             return previous
-        today = fields.Date.context_today(self)
+        today = production_today(self)
         if day > today:
             raise ValidationError(_('Future production work dates are not permitted.'))
         if day < today:
