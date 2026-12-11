@@ -13,6 +13,10 @@ class MasterMixin(models.AbstractModel):
     company_id = fields.Many2one('res.company', required=True, default=lambda s: s.env.company, index=True)
     active = fields.Boolean(default=True)
 
+    @api.model
+    def _default_identifier(self):
+        return f'{self.env.company.id}-{uuid4().hex.upper()}'
+
     def _validate_company_access(self, company_id):
         if not company_id or company_id not in self.env.companies.ids:
             raise AccessError(_('Select a company enabled in your current session.'))

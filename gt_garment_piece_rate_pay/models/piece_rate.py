@@ -75,7 +75,11 @@ class PieceRate(models.Model):
 
     @api.model_create_multi
     def create(self, vals_list):
+        defaults = self.default_get(['rate_basis_qty', 'rate_amount'])
+        vals_list = [dict(values) for values in vals_list]
         for vals in vals_list:
+            vals.setdefault('rate_basis_qty', defaults.get('rate_basis_qty', 1))
+            vals.setdefault('rate_amount', defaults.get('rate_amount', 0))
             self._validate_basis_input(vals)
             if vals.get('state', 'draft') != 'draft' or any(k in vals for k in self._audit_fields()):
                 raise AccessError(_('Agreements must be created as drafts and approved through the approval action.'))
@@ -83,6 +87,12 @@ class PieceRate(models.Model):
                 raise ValidationError(_('Company currency is derived automatically.'))
             if not math.isfinite(float(vals.get('rate_amount', 0))):
                 raise ValidationError(_('Rate amount must be finite.'))
+            # Explicit safe values also defeat context/default_get injection.
+            vals['state'] = 'draft'
+            vals.update({key: False for key in self._audit_fields()})
+            company_id = vals.setdefault('company_id', self.env.company.id)
+            self._validate_company_access(company_id)
+            vals['currency_id'] = self.env['res.company'].browse(company_id).currency_id.id
             vals['name'] = self.env['ir.sequence'].next_by_code('gt.gpr.rate') or 'New'
         return super().create(vals_list)
 

@@ -1,4 +1,5 @@
 import threading
+import logging
 from uuid import uuid4
 
 from psycopg2.errors import SerializationFailure
@@ -7,6 +8,8 @@ from odoo.exceptions import AccessError, UserError, ValidationError
 from odoo.tests import new_test_user
 
 from .common import GPRCase
+
+_logger = logging.getLogger(__name__)
 
 
 class TestMultiCompany(GPRCase):
@@ -41,6 +44,7 @@ class TestMultiCompany(GPRCase):
         Do not commit the TransactionCase cursor or its ordinary fixtures.
         """
         registry=self.env.registry
+        self.assertTrue(self.cr.dbname.startswith('gpr_p1_test_'),'Concurrency fixtures require a disposable GPR test database')
         token=uuid4().hex
         with registry.cursor() as cr:
             env=api.Environment(cr,SUPERUSER_ID,{})
@@ -57,6 +61,7 @@ class TestMultiCompany(GPRCase):
             cr.commit()
         barrier=threading.Barrier(2,timeout=20)
         results=[]
+        backends=set()
         result_lock=threading.Lock()
 
         def approve(rate_id):
@@ -64,6 +69,13 @@ class TestMultiCompany(GPRCase):
                 for attempt in range(3):
                     try:
                         with registry.cursor() as cr:
+                            cr.execute("SELECT pg_backend_pid(), current_setting('transaction_isolation')")
+                            pid,isolation=cr.fetchone()
+                            if isolation != 'repeatable read':
+                                raise AssertionError(f'Unexpected isolation: {isolation}')
+                            if attempt==0:
+                                with result_lock:
+                                    backends.add(pid)
                             env=api.Environment(cr,manager_id,{'allowed_company_ids':[company_id]})
                             rec=env['gt.gpr.rate'].browse(rate_id)
                             # Both transactions establish a snapshot before locking.
@@ -93,6 +105,8 @@ class TestMultiCompany(GPRCase):
             thread.join(45)
         self.assertTrue(all(not t.is_alive() for t in threads),'Approval transactions did not finish')
         self.assertCountEqual(results,['approved','overlap_rejected'])
+        self.assertEqual(len(backends),2,'Concurrency must use two independent PostgreSQL connections')
+        _logger.info('GPR concurrent approval: two independent PostgreSQL backends; isolation=repeatable read; outcomes=%s',sorted(results))
         with registry.cursor() as cr:
             env=api.Environment(cr,manager_id,{'allowed_company_ids':[company_id]})
             states=env['gt.gpr.rate'].browse(ids).mapped('state')

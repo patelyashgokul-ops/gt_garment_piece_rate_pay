@@ -66,6 +66,12 @@ class TestPieceRates(GPRCase):
         copy=approved.copy()
         self.assertEqual(copy.state,'draft')
         self.assertFalse(copy.approved_by)
+        injected=self.as_role('gt.gpr.rate','payroll').with_context(default_state='approved',
+            default_approved_by=self.users['manager'].id,default_approved_at='2026-01-01 00:00:00').create({
+                'operation_id':self.operation.id,'date_start':'2026-01-01','rate_amount':3,'agreement_reference':'Context injection'})
+        self.assertEqual(injected.state,'draft')
+        self.assertFalse(injected.approved_by)
+        self.assertFalse(injected.approved_at)
 
     def test_t23_overlap(self):
         self.approved()

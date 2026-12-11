@@ -9,8 +9,8 @@ class Operation(models.Model):
     _order = 'sequence, code, id'
 
     name = fields.Char(required=True)
-    code = fields.Char(required=True, copy=False, index=True)
-    barcode = fields.Char(required=True, copy=False, index=True, help='Operation identifier only; never an authentication credential.')
+    code = fields.Char(required=True, copy=False, index=True, default=lambda s: s._default_identifier())
+    barcode = fields.Char(required=True, copy=False, index=True, default=lambda s: s._default_identifier(), help='Operation identifier only; never an authentication credential.')
     sequence = fields.Integer(default=10)
     description = fields.Text()
     operation_type = fields.Selection([(x, x.title()) for x in ('cutting', 'stitching', 'finishing', 'ironing', 'packing', 'other')], required=True, default='stitching')

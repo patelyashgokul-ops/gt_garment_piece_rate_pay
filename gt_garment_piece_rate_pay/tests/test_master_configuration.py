@@ -1,4 +1,5 @@
 from odoo import Command
+from odoo.tests import Form
 from odoo.exceptions import AccessError, UserError, ValidationError
 
 from .common import GPRCase
@@ -54,6 +55,8 @@ class TestMasterConfiguration(GPRCase):
         self.assertEqual(self.worker.name, 'Updated work name')
         self.assertTrue(self.worker.worker_code)
         self.assertTrue(self.worker._ensure_production_eligible(self.operation))
+        with self.assertRaises(ValidationError):
+            self.worker.write({'name':'Spoofed worker name'})
 
     def test_t08_duplicate_worker_profile(self):
         with self.assertRaises(ValidationError), self.cr.savepoint():
@@ -121,3 +124,16 @@ class TestMasterConfiguration(GPRCase):
         worker=self.as_role('gt.gpr.worker','supervisor').create({'employee_id':employee.id,'production_line_id':line.id,'allowed_operation_ids':[Command.set(self.operation.ids)]})
         self.assertEqual(worker.name,employee.name)
         self.assertTrue(worker.with_user(self.users['operator'])._ensure_production_eligible(self.operation))
+
+    def test_form_defaults_and_domains(self):
+        model=self.as_role('gt.gpr.operation','manager')
+        with Form(model) as form:
+            form.name='Form configured operation'
+            self.assertTrue(form.code)
+            self.assertTrue(form.barcode)
+        operation=form.record
+        self.assertEqual(operation.company_id,self.company)
+        self.assertEqual(operation.operation_type,'stitching')
+        worker_fields=self.as_role('gt.gpr.worker','supervisor').fields_get()
+        self.assertIn('company_id',worker_fields['production_line_id']['domain'])
+        self.assertIn('company_id',worker_fields['allowed_operation_ids']['domain'])

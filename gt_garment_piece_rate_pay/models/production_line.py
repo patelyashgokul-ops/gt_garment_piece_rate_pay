@@ -8,7 +8,7 @@ class ProductionLine(models.Model):
     _order = 'code, id'
 
     name = fields.Char(required=True)
-    code = fields.Char(required=True, copy=False, index=True)
+    code = fields.Char(required=True, copy=False, index=True, default=lambda s: s._default_identifier())
     supervisor_id = fields.Many2one('hr.employee', check_company=True, ondelete='restrict', groups='gt_garment_piece_rate_pay.group_supervisor,gt_garment_piece_rate_pay.group_manager', domain="[('company_id', '=', company_id)]")
     workcenter_id = fields.Many2one('mrp.workcenter', check_company=True, ondelete='restrict', domain="[('company_id', 'in', [False, company_id])]")
     description = fields.Text()
