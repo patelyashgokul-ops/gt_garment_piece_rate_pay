@@ -1,5 +1,7 @@
 import threading
 import logging
+import faulthandler
+from pathlib import Path
 from uuid import uuid4
 
 from psycopg2.errors import SerializationFailure
@@ -54,6 +56,11 @@ class TestConcurrency(TransactionCase):
         Do not commit the TransactionCase cursor or its ordinary fixtures.
         """
         registry=self.env.registry
+        trace_path=Path(__file__).resolve().parents[1]/'.test'/'concurrency_threads.log'
+        trace_path.parent.mkdir(exist_ok=True)
+        trace_file=self.enterContext(trace_path.open('w',encoding='utf-8'))
+        faulthandler.dump_traceback_later(15,file=trace_file)
+        self.addCleanup(faulthandler.cancel_dump_traceback_later)
         self.enterContext(mute_logger('odoo.sql_db'))
         self.assertTrue(self.cr.dbname.startswith('gpr_p1_test_'),'Concurrency fixtures require a disposable GPR test database')
         token=uuid4().hex
