@@ -11,7 +11,7 @@ class Worker(models.Model):
     # The only stored employee projection is the public work name. The related
     # compute uses Odoo's narrow related-field elevation; no private HR fields.
     name = fields.Char(related='employee_id.name', store=True, readonly=True)
-    employee_active = fields.Boolean(related='employee_id.active', readonly=True, help='Public eligibility flag from the employee master; no private HR data.')
+    employee_active = fields.Boolean(string='Employee Active', related='employee_id.active', readonly=True, help='Public eligibility flag from the employee master; no private HR data.')
     employee_id = fields.Many2one('hr.employee', required=True, check_company=True, ondelete='restrict', groups='gt_garment_piece_rate_pay.group_supervisor,gt_garment_piece_rate_pay.group_payroll,gt_garment_piece_rate_pay.group_manager', domain="[('company_id', '=', company_id)]")
     worker_code = fields.Char(required=True, copy=False, index=True, default=lambda s: s._default_identifier())
     barcode = fields.Char(required=True, copy=False, index=True, default=lambda s: s._default_identifier(), help='Worker identification only. Does not grant access to earnings or authenticate a user.')
