@@ -75,6 +75,7 @@ class PieceRate(models.Model):
 
     @api.model_create_multi
     def create(self, vals_list):
+        self.check_access('create')
         defaults = self.default_get(['rate_basis_qty', 'rate_amount'])
         vals_list = [dict(values) for values in vals_list]
         for vals in vals_list:

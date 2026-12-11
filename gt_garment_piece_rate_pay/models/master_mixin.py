@@ -23,6 +23,7 @@ class MasterMixin(models.AbstractModel):
 
     @api.model_create_multi
     def create(self, vals_list):
+        self.check_access('create')
         prepared = []
         for original in vals_list:
             vals = dict(original)
