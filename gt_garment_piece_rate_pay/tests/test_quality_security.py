@@ -53,6 +53,9 @@ class TestQualitySecurity(QualityCase):
         values=dict(name='Private context evidence.txt',raw=b'Private evidence',res_model=q._name,res_id=q.id)
         for context in ({'default_public':True},{'default_access_token':'forged-public-token'}):
             with self.assertRaises(AccessError):attachments.with_context(**context).create(values)
+        private=attachments.with_context(default_res_model=q._name,default_res_id=q.id).create(dict(name='Authorized contextual evidence',raw=b'Private source defaults'))
+        self.assertFalse(private.public);self.assertFalse(private.access_token)
+        self.assertEqual((private.res_model,private.res_id),(q._name,q.id))
         with self.assertRaises(AccessError):attachments.with_context(default_res_model='gt.gpr.earning.entry',default_res_id=self.ledger(e).id,default_public=True).create(dict(name='Forged financial source',raw=b'Forbidden'))
 
     def test_chatter_attachments_remain_on_authorized_source(self):
@@ -67,6 +70,10 @@ class TestQualitySecurity(QualityCase):
         self.assertEqual(staged.res_model,q._name);self.assertEqual(staged.res_id,q.id)
         financial=self.as_role('ir.attachment','manager').create(dict(name='Confidential ledger evidence',raw=b'Financial secret',res_model='gt.gpr.earning.entry',res_id=self.ledger(e).id))
         with self.assertRaises(AccessError):q.with_context(mail_notify_force_send=False).message_post(body='Forbidden financial link',attachment_ids=financial.ids,subtype_xmlid='mail.mt_note')
+        with self.assertRaises(AccessError):q.with_user(self.users['manager']).with_context(mail_notify_force_send=False).message_post(body='Financial evidence cannot enter an operational thread',attachment_ids=financial.ids,subtype_xmlid='mail.mt_note')
+        second=self.review(self.production(rate=False),100)
+        with self.assertRaises(AccessError):second.with_context(mail_notify_force_send=False).message_post(body='Forbidden source change',attachment_ids=attachment.ids,subtype_xmlid='mail.mt_note')
+        with self.assertRaises(AccessError):message.write({'res_id':second.id})
 
     def test_SEC17_context_bypass(self):
         e=self.production()
