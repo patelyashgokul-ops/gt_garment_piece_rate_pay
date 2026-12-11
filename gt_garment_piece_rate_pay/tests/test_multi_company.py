@@ -75,31 +75,39 @@ class TestConcurrency(TransactionCase):
         results=[]
         backends=set()
         result_lock=threading.Lock()
+        # Initialize environments on the test thread: Odoo holds its registry
+        # construction lock while post-install tests run. Each session still has
+        # its own real cursor, connection, transaction and cache; no TestCursor.
+        sessions=[]
+        for rate_id in ids:
+            cr=registry.cursor()
+            worker_env=api.Environment(cr,manager_id,{'allowed_company_ids':[company_id]})
+            cr.rollback()
+            sessions.append((rate_id,cr,worker_env))
 
-        def approve(rate_id):
+        def approve(rate_id, cr, env):
             try:
                 for attempt in range(3):
                     try:
-                        with registry.cursor() as cr:
-                            cr.execute("SET LOCAL lock_timeout = '10s'")
-                            cr.execute("SELECT pg_backend_pid(), current_setting('transaction_isolation')")
-                            pid,isolation=cr.fetchone()
-                            if isolation != 'repeatable read':
-                                raise AssertionError(f'Unexpected isolation: {isolation}')
-                            if attempt==0:
-                                with result_lock:
-                                    backends.add(pid)
-                            env=api.Environment(cr,manager_id,{'allowed_company_ids':[company_id]})
-                            rec=env['gt.gpr.rate'].browse(rate_id)
-                            # Both transactions establish a snapshot before locking.
-                            self.assertEqual(rec.state,'draft')
-                            if attempt==0:
-                                barrier.wait()
-                            rec.action_approve()
-                            cr.commit()
+                        cr.execute("SET LOCAL lock_timeout = '10s'")
+                        cr.execute("SELECT pg_backend_pid(), current_setting('transaction_isolation')")
+                        pid,isolation=cr.fetchone()
+                        if isolation != 'repeatable read':
+                            raise AssertionError(f'Unexpected isolation: {isolation}')
+                        if attempt==0:
+                            with result_lock:
+                                backends.add(pid)
+                        rec=env['gt.gpr.rate'].browse(rate_id)
+                        # Both transactions establish a snapshot before locking.
+                        self.assertEqual(rec.state,'draft')
+                        if attempt==0:
+                            barrier.wait()
+                        rec.action_approve()
+                        cr.commit()
                         outcome='approved'
                         break
                     except SerializationFailure:
+                        cr.rollback()
                         continue
                     except ValidationError:
                         outcome='overlap_rejected'
@@ -108,10 +116,12 @@ class TestConcurrency(TransactionCase):
                     outcome='retry_exhausted'
             except Exception as exc:
                 outcome=f'{type(exc).__name__}: {exc}'
+            finally:
+                cr.close()
             with result_lock:
                 results.append(outcome)
 
-        threads=[threading.Thread(target=approve,args=(i,),daemon=True) for i in ids]
+        threads=[threading.Thread(target=approve,args=session,daemon=True) for session in sessions]
         for thread in threads:
             thread.start()
         for thread in threads:
