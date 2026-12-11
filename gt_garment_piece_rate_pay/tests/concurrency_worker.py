@@ -21,11 +21,13 @@ def main():
     sys.path.insert(0,str(Path(args.source)))
     from odoo import api
     from odoo.tools import config
+    from odoo.netsvc import init_logger
     from odoo.modules.registry import Registry
     from odoo.exceptions import ValidationError
     from psycopg2.errors import SerializationFailure
     config.parse_config(['-c',args.config,'-d',args.database,'--no-http',
                          '--data-dir',args.data,'--logfile',args.log])
+    init_logger()
     registry=Registry(args.database)
     ready=False
     retries=0

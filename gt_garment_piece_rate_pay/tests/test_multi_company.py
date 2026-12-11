@@ -52,7 +52,7 @@ class TestConcurrency(TransactionCase):
         import subprocess
         import sys
         from concurrent.futures import ThreadPoolExecutor
-        import odoo
+        from odoo import release
         from odoo.tools import config
         registry=self.env.registry
         self.enterContext(mute_logger('odoo.sql_db'))
@@ -82,7 +82,7 @@ class TestConcurrency(TransactionCase):
                 process.kill()
                 process.communicate(timeout=10)
         for rate_id in ids:
-            cmd=[sys.executable,str(worker),'--source',str(Path(odoo.__file__).resolve().parents[1]),
+            cmd=[sys.executable,str(worker),'--source',str(Path(release.__file__).resolve().parents[1]),
                  '--config',config['config'],'--database',self.cr.dbname,'--user',str(manager_id),
                  '--company',str(company_id),'--rate',str(rate_id),'--data',str(evidence/'data'),
                  '--log',str(evidence/f'concurrency_{token}_{rate_id}.log')]
