@@ -33,6 +33,7 @@ class TestMasterConfiguration(GPRCase):
     def test_t05_production_line(self):
         wc = self.env['mrp.workcenter'].create({'name':'Sewing station', 'company_id':self.company.id})
         self.line.workcenter_id = wc
+        self.assertIn(wc.id,self.as_role('mrp.workcenter','supervisor').search([('id','=',wc.id)]).ids)
         self.assertEqual(self.line.supervisor_id, self.employee)
         with self.assertRaises(ValidationError), self.cr.savepoint():
             self.env['gt.gpr.production.line'].create({'name':'Other', 'code':' a ', 'company_id':self.company.id})
@@ -111,3 +112,12 @@ class TestMasterConfiguration(GPRCase):
                 record.unlink()
         with self.assertRaises(ValidationError):
             self.mapping.operation_id = self.other_operation
+
+    def test_restricted_supervisor_configuration(self):
+        employee=self.env['hr.employee'].create({'name':'Supervisor selectable employee','company_id':self.company.id})
+        selectable=self.as_role('hr.employee','supervisor').name_search('Supervisor selectable employee')
+        self.assertIn(employee.id,[row[0] for row in selectable])
+        line=self.as_role('gt.gpr.production.line','supervisor').create({'name':'Supervisor line','supervisor_id':employee.id})
+        worker=self.as_role('gt.gpr.worker','supervisor').create({'employee_id':employee.id,'production_line_id':line.id,'allowed_operation_ids':[Command.set(self.operation.ids)]})
+        self.assertEqual(worker.name,employee.name)
+        self.assertTrue(worker.with_user(self.users['operator'])._ensure_production_eligible(self.operation))
