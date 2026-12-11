@@ -1,0 +1,86 @@
+<odoo>
+  <record id="rule_p4_sheet" model="ir.access">
+    <field name="name">Phase 4 sheet company isolation</field>
+    <field name="operation">crud</field>
+    <field name="domain">[('company_id', 'in', company_ids)]</field>
+    <field name="model_id" ref="model_gt_gpr_sheet" />
+  </record>
+  <record id="rule_p4_sheet_line" model="ir.access">
+    <field name="name">Phase 4 sheet_line company isolation</field>
+    <field name="operation">crud</field>
+    <field name="domain">[('company_id', 'in', company_ids)]</field>
+    <field name="model_id" ref="model_gt_gpr_sheet_line" />
+  </record>
+  <record id="rule_p4_allocation" model="ir.access">
+    <field name="name">Phase 4 allocation company isolation</field>
+    <field name="operation">crud</field>
+    <field name="domain">[('company_id', 'in', company_ids)]</field>
+    <field name="model_id" ref="model_gt_gpr_earning_allocation" />
+  </record>
+  <record id="rule_p4_adjustment" model="ir.access">
+    <field name="name">Phase 4 adjustment company isolation</field>
+    <field name="operation">crud</field>
+    <field name="domain">[('company_id', 'in', company_ids)]</field>
+    <field name="model_id" ref="model_gt_gpr_adjustment" />
+  </record>
+  <record id="rule_p4_dispute" model="ir.access">
+    <field name="name">Phase 4 dispute company isolation</field>
+    <field name="operation">crud</field>
+    <field name="domain">[('company_id', 'in', company_ids)]</field>
+    <field name="model_id" ref="model_gt_gpr_earnings_dispute" />
+  </record>
+  <record id="rule_p4_review" model="ir.access">
+    <field name="name">Phase 4 review company isolation</field>
+    <field name="operation">crud</field>
+    <field name="domain">[('company_id', 'in', company_ids)]</field>
+    <field name="model_id" ref="model_gt_gpr_sheet_review" />
+  </record>
+  <record id="rule_p4_wizard_generate" model="ir.access">
+    <field name="name">Phase 4 wizard_generate company isolation</field>
+    <field name="operation">crud</field>
+    <field name="domain">[('company_id', 'in', company_ids)] + [('create_uid', '=', user.id)]</field>
+    <field name="model_id" ref="model_gt_gpr_sheet_generate_wizard" />
+  </record>
+  <record id="rule_p4_wizard_refresh" model="ir.access">
+    <field name="name">Phase 4 wizard_refresh company isolation</field>
+    <field name="operation">crud</field>
+    <field name="domain">[('company_id', 'in', company_ids)] + [('create_uid', '=', user.id)]</field>
+    <field name="model_id" ref="model_gt_gpr_sheet_refresh_wizard" />
+  </record>
+  <record id="rule_p4_wizard_review" model="ir.access">
+    <field name="name">Phase 4 wizard_review company isolation</field>
+    <field name="operation">crud</field>
+    <field name="domain">[('company_id', 'in', company_ids)] + [('create_uid', '=', user.id)]</field>
+    <field name="model_id" ref="model_gt_gpr_sheet_review_wizard" />
+  </record>
+  <record id="rule_p4_wizard_return" model="ir.access">
+    <field name="name">Phase 4 wizard_return company isolation</field>
+    <field name="operation">crud</field>
+    <field name="domain">[('company_id', 'in', company_ids)] + [('create_uid', '=', user.id)]</field>
+    <field name="model_id" ref="model_gt_gpr_sheet_return_wizard" />
+  </record>
+  <record id="rule_p4_wizard_cancel" model="ir.access">
+    <field name="name">Phase 4 wizard_cancel company isolation</field>
+    <field name="operation">crud</field>
+    <field name="domain">[('company_id', 'in', company_ids)] + [('create_uid', '=', user.id)]</field>
+    <field name="model_id" ref="model_gt_gpr_sheet_cancel_wizard" />
+  </record>
+  <record id="rule_p4_wizard_adjustment" model="ir.access">
+    <field name="name">Phase 4 wizard_adjustment company isolation</field>
+    <field name="operation">crud</field>
+    <field name="domain">[('company_id', 'in', company_ids)] + [('create_uid', '=', user.id)]</field>
+    <field name="model_id" ref="model_gt_gpr_adjustment_wizard" />
+  </record>
+  <record id="rule_p4_wizard_dispute" model="ir.access">
+    <field name="name">Phase 4 wizard_dispute company isolation</field>
+    <field name="operation">crud</field>
+    <field name="domain">[('company_id', 'in', company_ids)] + [('create_uid', '=', user.id)]</field>
+    <field name="model_id" ref="model_gt_gpr_dispute_resolution_wizard" />
+  </record>
+  <record id="rule_p4_wizard_approve" model="ir.access">
+    <field name="name">Phase 4 wizard_approve company isolation</field>
+    <field name="operation">crud</field>
+    <field name="domain">[('company_id', 'in', company_ids)] + [('create_uid', '=', user.id)]</field>
+    <field name="model_id" ref="model_gt_gpr_sheet_approve_wizard" />
+  </record>
+</odoo>

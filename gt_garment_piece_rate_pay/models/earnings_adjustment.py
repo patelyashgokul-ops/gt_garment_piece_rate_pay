@@ -214,3 +214,10 @@ class EarningsAdjustment(models.Model):
             raise ValidationError(_('Only draft adjustments can be cancelled.'))
         self._transition(dict(state='cancelled', cancelled_by=self.env.uid, cancelled_at=fields.Datetime.now(), cancellation_reason=text_required(reason)))
         return True
+
+    def action_open_decision(self):
+        self.ensure_one()
+        self.check_access('read')
+        return dict(type='ir.actions.act_window', res_model='gt.gpr.adjustment.wizard', view_mode='form', target='new',
+            context=dict(default_adjustment_id=self.id, default_company_id=self.company_id.id,
+                default_decision='cancel' if self.state == 'draft' else 'reject'))

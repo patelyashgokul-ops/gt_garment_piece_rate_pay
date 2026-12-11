@@ -1,0 +1,8 @@
+<odoo>
+  <record id="seq_earnings_sheet" model="ir.sequence">
+    <field name="name">Piece Earnings Sheet</field>
+    <field name="code">gt.gpr.sheet</field>
+    <field name="prefix">GPR-S/%(year)s/</field>
+    <field name="padding">6</field>
+  </record>
+</odoo>

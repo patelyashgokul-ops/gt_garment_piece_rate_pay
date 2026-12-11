@@ -421,6 +421,22 @@ class EarningsSheet(models.Model):
         return dict(type='ir.actions.act_window', res_model=f'gt.gpr.sheet.{operation}.wizard', view_mode='form', target='new',
             context=dict(default_sheet_id=self.id, default_company_id=self.company_id.id))
 
+    def action_open_refresh(self):
+        return self.action_open_wizard('refresh')
+
+    def action_open_return(self):
+        return self.action_open_wizard('return')
+
+    def action_open_cancel(self):
+        return self.action_open_wizard('cancel')
+
+    def action_open_approval(self):
+        self.ensure_one()
+        self.check_access('read')
+        require_role(self.env, ('manager',))
+        return dict(type='ir.actions.act_window', res_model='gt.gpr.sheet.approve.wizard', view_mode='form', target='new',
+            context=dict(default_sheet_id=self.id, default_company_id=self.company_id.id))
+
     def action_open_sources(self, kind):
         self.ensure_one()
         self.check_access('read')
