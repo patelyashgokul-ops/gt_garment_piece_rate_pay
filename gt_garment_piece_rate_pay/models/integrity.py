@@ -21,11 +21,14 @@ def check_product_company(env, variant_ids, company_id):
         return  # Standard shared products remain valid for every company.
     env['gt.gpr.style.operation'].flush_model(['product_id', 'company_id'])
     env['gt.gpr.rate'].flush_model(['product_id', 'company_id'])
+    env['gt.gpr.bundle'].flush_model(['product_id', 'company_id'])
     env.cr.execute('''SELECT EXISTS (
         SELECT 1 FROM gt_gpr_style_operation WHERE product_id = ANY(%s) AND company_id != %s
         UNION ALL
-        SELECT 1 FROM gt_gpr_rate WHERE product_id = ANY(%s) AND company_id != %s)''',
-        [variant_ids, company_id, variant_ids, company_id])
+        SELECT 1 FROM gt_gpr_rate WHERE product_id = ANY(%s) AND company_id != %s
+        UNION ALL
+        SELECT 1 FROM gt_gpr_bundle WHERE product_id = ANY(%s) AND company_id != %s)''',
+        [variant_ids, company_id, variant_ids, company_id, variant_ids, company_id])
     if env.cr.fetchone()[0]:
         raise ValidationError(env._('The product company change would invalidate existing garment mappings or agreements.'))
 

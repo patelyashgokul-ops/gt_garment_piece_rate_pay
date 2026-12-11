@@ -2,3 +2,8 @@ from . import test_master_configuration
 from . import test_piece_rates
 from . import test_security
 from . import test_multi_company
+from . import test_bundle
+from . import test_bundle_operation
+from . import test_scan_station
+from . import test_work_entry
+from . import test_production_security

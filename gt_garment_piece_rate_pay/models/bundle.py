@@ -102,6 +102,8 @@ class Bundle(models.Model):
 
     @api.constrains('company_id', 'product_id', 'production_line_id', 'production_order_id', 'quantity', 'name', 'barcode')
     def _validate_configuration(self):
+        from .integrity import lock_references
+        lock_references(self.env, [('manufacturing', i) for i in self.production_order_id.ids])
         self._check_owned_relations()
         for rec in self:
             positive_integer(rec.quantity)
@@ -247,3 +249,35 @@ class Bundle(models.Model):
         self.check_access('read')
         self.production_order_id.check_access('read')
         return {'type': 'ir.actions.act_window', 'res_model': 'mrp.production', 'res_id': self.production_order_id.id, 'view_mode': 'form'}
+
+
+class ManufacturingProduction(models.Model):
+    _inherit = 'mrp.production'
+
+    def write(self, vals):
+        if set(vals) & {'company_id', 'product_id', 'state'}:
+            from .integrity import lock_references
+            self.check_access('write')
+            lock_references(self.env, [('manufacturing', i) for i in self.ids])
+            self.env['gt.gpr.bundle'].flush_model(['production_order_id', 'state'])
+            # Existence-only reverse integrity check after standard source access.
+            # Does not disclose garment data or grant operational users MRP writes.
+            for rec in self:
+                self.env.cr.execute('''SELECT EXISTS(SELECT 1 FROM gt_gpr_bundle
+                    WHERE production_order_id=%s AND (company_id != %s OR product_id != %s
+                        OR (%s AND state='draft')))''',
+                    [rec.id, vals.get('company_id', rec.company_id.id), vals.get('product_id', rec.product_id.id), vals.get('state') == 'cancel'])
+                if self.env.cr.fetchone()[0]:
+                    raise ValidationError(_('The Manufacturing Order change would invalidate a garment bundle.'))
+        return super().write(vals)
+
+
+class BundleTicket(models.AbstractModel):
+    _name = 'report.gt_garment_piece_rate_pay.bundle_ticket'
+    _description = 'Authorized Production Bundle Ticket'
+
+    def _get_report_values(self, docids, data=None):
+        require_role(self.env, ('supervisor', 'manager'))
+        docs = self.env['gt.gpr.bundle'].browse(docids)
+        docs.check_access('read')
+        return {'doc_ids': docids, 'doc_model': 'gt.gpr.bundle', 'docs': docs}
