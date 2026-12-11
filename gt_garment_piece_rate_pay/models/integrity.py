@@ -27,7 +27,7 @@ def check_product_company(env, variant_ids, company_id):
         SELECT 1 FROM gt_gpr_rate WHERE product_id = ANY(%s) AND company_id != %s)''',
         [variant_ids, company_id, variant_ids, company_id])
     if env.cr.fetchone()[0]:
-        raise ValidationError(_('The product company change would invalidate existing garment mappings or agreements.'))
+        raise ValidationError(env._('The product company change would invalidate existing garment mappings or agreements.'))
 
 
 class Company(models.Model):
