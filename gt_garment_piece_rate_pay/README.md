@@ -29,6 +29,21 @@ archived rows. Human agreement numbers use an Odoo sequence. Mandatory company
 ownership is fixed after creation. Masters and agreements are retained rather
 than deleted; mapping identity is conservatively immutable from creation.
 
+Standard Employee, Product and Workcenter company changes are also checked in
+the reverse direction, including archived references and delegated resource or
+template reassignment. Shared products/workcenters remain supported when valid.
+Company currency cannot change once an approved or retired garment agreement
+exists, so historical agreements cannot silently acquire a different currency.
+These safeguards use supported custom inheritance of the standard models.
+
+A reference guard table serializes forward relationship assignments and reverse
+source edits, using sorted namespace/record keys and revision updates to reject
+stale repeatable-read snapshots. Source administrators retain their standard
+permissions. Minimal SQL existence checks run only after source write access has
+been checked; they inspect relationship/company metadata, never confidential
+amounts, names or agreement details. This avoids granting HR/product/resource
+administrators broad garment-rate access or using broad sudo.
+
 Payroll officers prepare drafts. Managers approve only drafts with an agreement
 reference, and retire approved agreements using an inclusive end date and reason.
 Approved amount, basis, scope, dates and reference are immutable. Revisions use
