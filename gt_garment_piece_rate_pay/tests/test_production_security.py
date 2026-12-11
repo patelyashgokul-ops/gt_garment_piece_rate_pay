@@ -1,5 +1,6 @@
 from pathlib import Path
 from lxml import etree
+from odoo import Command
 from odoo.exceptions import AccessError, ValidationError
 from odoo.service.model import call_kw
 from .production_common import ProductionCase
@@ -64,6 +65,38 @@ class TestProductionSecurity(ProductionCase):
             model = {'_lifecycle':'gt.gpr.bundle','_freeze_snapshots':'gt.gpr.bundle.operation','_check_void_eligible':'gt.gpr.work.entry'}[method]
             with self.assertRaises(AccessError): call_kw(self.as_role(model,'operator'),method,[],{})
         with self.assertRaises(AccessError): self.as_role('gt.gpr.work.entry','operator').with_context(internal=True,sudo=True).create({'state':'recorded'})
+
+    def test_multicompany_session_switch(self):
+        self.users['manager'].company_ids = [Command.set([self.company.id,self.other_company.id])]
+        b = self.bundle(opened=True)
+        station = self.station(b,role='manager')
+        station.action_validate()
+        switched = station.with_context(allowed_company_ids=[self.other_company.id,self.company.id])
+        with self.assertRaises(AccessError): switched.action_submit()
+        switched.action_reset()
+        self.assertEqual(switched.company_id.id,self.other_company.id)
+        self.assertFalse(switched.worker_id)
+        self.assertFalse(switched.bundle_id)
+
+    def test_audit_defaults_cannot_open_bundle(self):
+        b = self.as_role('gt.gpr.bundle','supervisor').with_context(default_state='closed',default_opened_by=self.users['manager'].id,default_opened_at='2000-01-01').create({'company_id':self.company.id,'product_id':self.product.id,'production_line_id':self.line.id,'quantity':10})
+        self.assertEqual(b.state,'draft')
+        self.assertFalse(b.opened_by)
+        self.assertFalse(b.opened_at)
+
+    def test_employee_and_operation_eligibility(self):
+        b = self.bundle(opened=True)
+        self.employee.active = False
+        with self.assertRaises(ValidationError): self.submit(b)
+        self.employee.active = True
+        self.operation.active = False
+        with self.assertRaises(ValidationError): self.submit(b)
+
+    def test_authorized_manual_submission(self):
+        b = self.bundle(opened=True)
+        with self.assertRaises(AccessError): self.submit(b,submission_method='authorized_manual_entry')
+        e = self.submit(b,role='supervisor',submission_method='authorized_manual_entry')
+        self.assertEqual(e.submission_method,'authorized_manual_entry')
 
     def test_R08_backend_ui_contracts(self):
         prefix = 'gt_garment_piece_rate_pay.'

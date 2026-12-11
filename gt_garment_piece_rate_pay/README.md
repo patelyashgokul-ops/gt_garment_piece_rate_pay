@@ -1,6 +1,6 @@
-# Garment Piece-Rate Pay — Phase 2
+# Garment Piece-Rate Pay â€” Phase 2
 
-Golok Technology · Odoo 20 Community · 20.0.2.0.0 · OPL-1 · USD 179
+Golok Technology Â· Odoo 20 Community Â· 20.0.2.0.0 Â· OPL-1 Â· USD 179
 
 Phase 2 adds production bundles, independent operation capacities, immutable
 production evidence, a keyboard-input barcode scan station, audited voiding and
@@ -16,7 +16,7 @@ requires a reason and no production history, including void history. Only unused
 draft bundles can be deleted. Copies receive a new draft identity and fresh
 applicable mappings, with no production history.
 
-Operators use Production → Scan Station. Scan or type worker, bundle and operation
+Operators use Production â†’ Scan Station. Scan or type worker, bundle and operation
 barcodes into separate fields, enter whole pieces, review, then submit. Barcode
 normalization matches Phase 1: trim and uppercase, retaining leading zeros.
 An empty worker operation list authorizes **no operations**. A worker must have
@@ -64,7 +64,7 @@ preference, UI contracts are checked through restricted-user ORM metadata/views.
 
 This addon prepares the foundation for garment piece earnings. It is not a
 statutory payroll, salary payment, accounting or manufacturing scheduling engine.
-Phase 1 contains operational configuration and rate agreements only.
+The retained Phase 1 foundation covers operational configuration and rate agreements.
 
 Install from the custom addons path with Community dependencies `base`, `mail`,
 `web`, `hr`, and `mrp`. Assign the dedicated Garment Piece-Rate groups in user
@@ -164,28 +164,13 @@ UI verification uses server-side view processing and role-specific metadata,
 actions, menus, domains, permissions and currency contracts. No Computer Use is
 permitted; visual CSS/responsive/browser rendering remains unobserved.
 
-## Reserved future architecture
+## Remaining phases
 
-Later phases may introduce `gt.gpr.bundle`, `gt.gpr.bundle.operation`,
-`gt.gpr.work.entry`, `gt.gpr.quality.review`, `gt.gpr.earning.entry`, `gt.gpr.sheet`,
-`gt.gpr.sheet.line`, `gt.gpr.adjustment`, `gt.gpr.exception`, `gt.gpr.scan.wizard`
-and `gt.gpr.sheet.generate.wizard`. No placeholder tables are created.
+Quality acceptance, linked rework, earnings snapshots and ledger generation,
+sheets, adjustments and payroll export remain deferred. Phase 2 extends the rate
+retirement reference hook to valid production work dates and uses the same company
+guard when recording production. The hook conservatively protects all matching
+recorded work within the agreement scope and original effective range.
 
-Phase 2 must extend rate `_latest_recorded_work_date()` to lock/check real
-production and earnings references before any eligibility reduction. Phase 1
-has no work records and does not claim this future integration is implemented.
-Production writers must participate in the same company guard serialization so
-retirement cannot race new recorded work. Existing mapping and master identities
-and restrictive foreign keys preserve references.
-
-Future earnings must snapshot source agreement, agreed amount, basis, currency,
-work date, accepted quantity and final calculated amount. Bundle capacities,
-partial production, idempotent scans, accepted/rejected/pending reconciliation,
-linked rework without duplicate standard earnings, immutable sheet allocation,
-auditable adjustments and an authorized dispute/correction process remain future
-work. Rejected pieces must not be assumed legally unpaid. MRP integration must
-reference standard manufacturing orders without changing stock, valuation or
-work-order completion. No payslips, payments or journal entries are generated.
-
-No store description page or ZIP packaging is included. This is a Phase 1
-foundation, not a publication-ready complete application.
+No store description page or ZIP packaging is included. This is a Phase 2 addon,
+not a publication-ready complete six-phase application.

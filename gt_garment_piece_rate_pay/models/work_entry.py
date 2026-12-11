@@ -41,7 +41,7 @@ class WorkEntry(models.Model):
     _token_unique = models.Constraint('UNIQUE(company_id, request_token)', 'This request token has already been used.')
     _name_unique = models.Constraint('UNIQUE(company_id, name)', 'Production reference must be unique.')
     _quantity_positive = models.Constraint('CHECK(completed_quantity > 0)', 'Quantity must be positive.')
-    _void_audit = models.Constraint("CHECK(state != 'void' OR (voided_by IS NOT NULL AND voided_at IS NOT NULL AND length(trim(void_reason)) > 0))", 'Voiding requires audit evidence.')
+    _void_audit = models.Constraint("CHECK(state != 'void' OR (voided_by IS NOT NULL AND voided_at IS NOT NULL AND coalesce(length(trim(void_reason)), 0) > 0))", 'Voiding requires audit evidence.')
 
     @api.model_create_multi
     def create(self, vals_list):

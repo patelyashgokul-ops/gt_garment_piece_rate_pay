@@ -124,3 +124,22 @@ class TestScanStation(ProductionCase):
         self.assertEqual(original.state,'void')
         self.assertEqual(b.operation_ids.filtered(lambda op:op.operation_id.id == self.operation.id).remaining_quantity,35)
         self.assertEqual(b.production_progress,16.25)
+
+    def test_onchange_clears_stale_scans(self):
+        station = self.station(self.bundle(opened=True))
+        station.action_validate()
+        old_token = station.request_token
+        station._onchange_worker()
+        self.assertFalse(station.worker_id)
+        self.assertFalse(station.bundle_barcode)
+        self.assertFalse(station.bundle_operation_id)
+        self.assertEqual(station.completed_quantity,0)
+        self.assertNotEqual(station.request_token,old_token)
+        station = self.station(self.bundle(opened=True))
+        station.action_validate()
+        old_token = station.request_token
+        station._onchange_bundle()
+        self.assertFalse(station.operation_barcode)
+        self.assertFalse(station.bundle_operation_id)
+        self.assertEqual(station.completed_quantity,0)
+        self.assertNotEqual(station.request_token,old_token)
