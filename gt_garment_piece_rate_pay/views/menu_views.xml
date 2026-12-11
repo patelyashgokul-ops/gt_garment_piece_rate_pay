@@ -1,0 +1,7 @@
+<odoo><menuitem id="menu_root" name="Garment Piece-Rate Pay" sequence="45" web_icon="gt_garment_piece_rate_pay,static/description/icon.png" groups="gt_garment_piece_rate_pay.group_operator,gt_garment_piece_rate_pay.group_supervisor,gt_garment_piece_rate_pay.group_quality,gt_garment_piece_rate_pay.group_payroll,gt_garment_piece_rate_pay.group_manager"/><menuitem id="menu_configuration" name="Configuration" parent="menu_root" sequence="10"/>
+<menuitem id="menu_operation" name="Operations" parent="menu_configuration" action="action_operation" sequence="10"/>
+<menuitem id="menu_production_line" name="Production Lines" parent="menu_configuration" action="action_production_line" sequence="20"/>
+<menuitem id="menu_style_operation" name="Style Operations" parent="menu_configuration" action="action_style_operation" sequence="30"/>
+<menuitem id="menu_worker" name="Workers" parent="menu_configuration" action="action_worker" sequence="40"/>
+<menuitem id="menu_piece_rate" name="Piece Rates" parent="menu_configuration" action="action_piece_rate" sequence="50" groups="gt_garment_piece_rate_pay.group_payroll,gt_garment_piece_rate_pay.group_manager"/>
+</odoo>

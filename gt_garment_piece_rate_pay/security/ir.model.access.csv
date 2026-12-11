@@ -1,0 +1,23 @@
+id,name,model_id:id,group_id:id,perm_read,perm_write,perm_create,perm_unlink
+access_operation_operator,operation operator,model_gt_gpr_operation,group_operator,1,0,0,0
+access_operation_supervisor,operation supervisor,model_gt_gpr_operation,group_supervisor,1,1,1,0
+access_operation_quality,operation quality,model_gt_gpr_operation,group_quality,1,0,0,0
+access_operation_payroll,operation payroll,model_gt_gpr_operation,group_payroll,1,0,0,0
+access_operation_manager,operation manager,model_gt_gpr_operation,group_manager,1,1,1,0
+access_production_line_operator,production.line operator,model_gt_gpr_production_line,group_operator,1,0,0,0
+access_production_line_supervisor,production.line supervisor,model_gt_gpr_production_line,group_supervisor,1,1,1,0
+access_production_line_quality,production.line quality,model_gt_gpr_production_line,group_quality,1,0,0,0
+access_production_line_payroll,production.line payroll,model_gt_gpr_production_line,group_payroll,1,0,0,0
+access_production_line_manager,production.line manager,model_gt_gpr_production_line,group_manager,1,1,1,0
+access_style_operation_operator,style.operation operator,model_gt_gpr_style_operation,group_operator,1,0,0,0
+access_style_operation_supervisor,style.operation supervisor,model_gt_gpr_style_operation,group_supervisor,1,1,1,0
+access_style_operation_quality,style.operation quality,model_gt_gpr_style_operation,group_quality,1,0,0,0
+access_style_operation_payroll,style.operation payroll,model_gt_gpr_style_operation,group_payroll,1,0,0,0
+access_style_operation_manager,style.operation manager,model_gt_gpr_style_operation,group_manager,1,1,1,0
+access_worker_operator,worker operator,model_gt_gpr_worker,group_operator,1,0,0,0
+access_worker_supervisor,worker supervisor,model_gt_gpr_worker,group_supervisor,1,1,1,0
+access_worker_quality,worker quality,model_gt_gpr_worker,group_quality,1,0,0,0
+access_worker_payroll,worker payroll,model_gt_gpr_worker,group_payroll,1,0,0,0
+access_worker_manager,worker manager,model_gt_gpr_worker,group_manager,1,1,1,0
+access_rate_payroll,rate payroll,model_gt_gpr_rate,group_payroll,1,1,1,0
+access_rate_manager,rate manager,model_gt_gpr_rate,group_manager,1,1,1,0
