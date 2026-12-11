@@ -3,7 +3,7 @@ import math
 from odoo import api, fields, models, _
 from odoo.exceptions import AccessError, ValidationError
 from .bundle import require_role, production_lock, production_today
-from .financial_common import authorize, assignee, task, text_required
+from .financial_common import authorize, assignee, task, text_required, atomic
 
 DISPUTE_TYPES = [(s, s.replace('_', ' ').title()) for s in ('missing_production_credit', 'incorrect_accepted_quantity',
     'incorrect_rate', 'incorrect_earnings_amount', 'incorrect_worker_attribution', 'missing_rework_compensation', 'duplicate_earnings', 'other')]
@@ -52,6 +52,7 @@ class EarningsDispute(models.Model):
             'description', 'evidence_attachment_ids'}
 
     @api.model_create_multi
+    @atomic
     def create(self, vals_list):
         require_role(self.env, ('payroll', 'manager'))
         self.check_access('create')
@@ -115,6 +116,7 @@ class EarningsDispute(models.Model):
         task(self, responsible, _('Investigate worker earnings dispute'))
         return True
 
+    @atomic
     def action_resolve(self, resolution_type, notes, external_reference='', reject=False):
         authorize(self, ('manager',))
         if self.state not in ('open', 'in_review'):

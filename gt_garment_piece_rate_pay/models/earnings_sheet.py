@@ -4,7 +4,7 @@ from uuid import uuid4
 from odoo import api, fields, models, _
 from odoo.exceptions import AccessError, ValidationError
 from .bundle import require_role, production_lock, production_today, clean_context
-from .financial_common import authorize, assignee, task, canonical, fingerprint, amount, text_required
+from .financial_common import authorize, assignee, task, canonical, fingerprint, amount, text_required, atomic
 from .earning_entry import HistoricalMonetary
 
 PERIODS = [(s, s.title()) for s in ('daily', 'weekly', 'monthly', 'custom')]
@@ -140,17 +140,24 @@ class EarningsSheet(models.Model):
         if scope['production_line_ids']:
             domain += [('work_entry_id.production_line_id', 'in', scope['production_line_ids'])]
         if not scope['include_prior_unallocated']:
-            domain += ['|', ('work_entry_id.work_date', '>=', scope['date_start']),
-                       ('quality_review_id.acceptance_date', '>=', scope['date_start'])]
+            domain += ['|', '|', ('work_entry_id.work_date', '>=', scope['date_start']),
+                ('work_entry_id.quality_review_ids', 'any', [('acceptance_date', '>=', scope['date_start']), ('acceptance_date', '<=', scope['date_end'])]),
+                ('work_entry_id.earning_entry_ids', 'any', [('earning_date', '>=', scope['date_start']), ('earning_date', '<=', scope['date_end'])])]
         exceptions = self.env['gt.gpr.exception'].search(domain, order='id')
         disputes = self.env['gt.gpr.earnings.dispute'].search([('company_id', '=', scope['company_id']),
             ('state', 'in', ['open', 'in_review']), ('reported_date', '<=', scope['date_end'])]
             + ([('worker_id', 'in', scope['worker_ids'])] if scope['worker_ids'] else [])
             + ([('work_entry_id.production_line_id', 'in', scope['production_line_ids'])] if scope['production_line_ids'] else [])
             + ([] if scope['include_prior_unallocated'] else [('reported_date', '>=', scope['date_start'])]), order='id')
+        pending = self.env['gt.gpr.adjustment'].search([('company_id', '=', scope['company_id']), ('state', '=', 'submitted'),
+            ('requested_at', '<', str(fields.Date.to_date(scope['date_end']) + __import__('datetime').timedelta(days=1)))]
+            + ([('worker_id', 'in', scope['worker_ids'])] if scope['worker_ids'] else [])
+            + ([('production_line_id', 'in', scope['production_line_ids'])] if scope['production_line_ids'] else [])
+            + ([] if scope['include_prior_unallocated'] else [('requested_at', '>=', scope['date_start'])]), order='id')
         return [dict(model=e._name, id=e.id, worker=e.worker_id.id,
             source=e.work_entry_id.id, description=e.description) for e in exceptions] + [dict(
-                model=d._name, id=d.id, worker=d.worker_id.id, source=d.work_entry_id.id, description=d.description) for d in disputes]
+                model=d._name, id=d.id, worker=d.worker_id.id, source=d.work_entry_id.id, description=d.description) for d in disputes] + [dict(
+                model=a._name, id=a.id, worker=a.worker_id.id, source=a.work_entry_id.id, description=a.reason) for a in pending]
 
     @api.model
     def preview(self, values):
@@ -266,6 +273,11 @@ class EarningsSheet(models.Model):
         active = self.allocation_ids.filtered(lambda a: a.state != 'released')
         if not active:
             raise ValidationError(_('An earnings sheet must contain an active source.'))
+        contested = self.env['gt.gpr.earnings.dispute'].search_count([('company_id', '=', self.company_id.id),
+            ('state', 'in', ['open', 'in_review']), ('dispute_type', '!=', 'missing_rework_compensation'), '|',
+            ('earning_entry_id', 'in', active.earning_entry_id.ids), ('work_entry_id', 'in', active.earning_entry_id.work_entry_id.ids)])
+        if contested:
+            raise ValidationError(_('Remove directly disputed sources or resolve their investigation before submitting or approving.'))
         for a in active:
             source = a.earning_entry_id or a.adjustment_id
             day = source.earning_date if a.earning_entry_id else source.adjustment_earning_date
@@ -305,6 +317,7 @@ class EarningsSheet(models.Model):
                 **{k: amount(l[k]) for k in self._summary(active).keys()}) for l in self.line_ids.sorted('worker_id')],
             total=amount(self.total_earnings), exceptions=self.exception_snapshot)
 
+    @atomic
     def action_submit(self, reviewer_id=None):
         authorize(self, ('payroll', 'manager'))
         if self.state == 'submitted':
@@ -327,12 +340,14 @@ class EarningsSheet(models.Model):
         review = self.env['gt.gpr.sheet.review']._generate(dict(name='Production Review/' + uuid4().hex,
             company_id=self.company_id.id, sheet_id=self.id, revision_number=self.revision_number,
             review_reference=self.name, worker_count=self.worker_count, accepted_operation_quantity=self.total_accepted_quantity,
-            production_source_count=self.earning_entry_count, operational_exception_count=self.unresolved_exception_count,
+            production_source_count=self.earning_entry_count, operational_exception_count=self.env['gt.gpr.exception'].search_count([
+                ('work_entry_id', 'in', self.allocation_ids.earning_entry_id.work_entry_id.ids), ('state', '!=', 'resolved'), ('exception_category', '=', 'operational')]),
             operational_review_lines=canonical(operational), assigned_reviewer_id=reviewer.id,
             snapshot_fingerprint=digest, state='pending'))
         task(review, reviewer, _('Review production evidence'))
         return True
 
+    @atomic
     def action_approve(self, partial_reason=''):
         authorize(self, ('manager',))
         if self.state == 'approved':
@@ -363,6 +378,7 @@ class EarningsSheet(models.Model):
         return self._return(reason)
 
     def _return(self, reason):
+        reason = text_required(reason)
         if self.state not in ('submitted', 'reviewed'):
             raise ValidationError(_('Only submitted or reviewed sheets can be returned.'))
         self.review_ids.filtered(lambda r: r.state in ('pending', 'confirmed'))._transition({'state': 'superseded'})

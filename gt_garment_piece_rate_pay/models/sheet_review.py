@@ -1,12 +1,12 @@
 from odoo import fields, models, _
 from odoo.exceptions import AccessError, ValidationError
 from .quality_common import FINANCIAL
-from .financial_common import authorize, task, fingerprint, text_required
+from .financial_common import authorize, task, fingerprint, text_required, atomic
 
 
 class SheetReview(models.Model):
     _name = 'gt.gpr.sheet.review'
-    _inherit = ['gt.gpr.immutable.evidence', 'mail.activity.mixin']
+    _inherit = ['gt.gpr.immutable.evidence', 'mail.thread', 'mail.activity.mixin']
     _description = 'Sanitized Production Review'
     _check_company_auto = True
 
@@ -29,6 +29,7 @@ class SheetReview(models.Model):
     state = fields.Selection([(s, s.title()) for s in ('pending', 'confirmed', 'returned', 'superseded', 'cancelled')], required=True, index=True)
     _revision = models.Constraint('UNIQUE(sheet_id, revision_number)', 'This revision already has a review task.')
 
+    @atomic
     def action_review(self, notes='', return_to_draft=False):
         authorize(self, ('supervisor', 'manager'))
         if self.assigned_reviewer_id.id != self.env.uid:

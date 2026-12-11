@@ -5,6 +5,7 @@ Public callers must check their role and record access before using them.
 """
 import hashlib
 import json
+from functools import wraps
 from decimal import Decimal
 from odoo import api, fields, models, _
 from odoo.exceptions import AccessError, ValidationError
@@ -28,6 +29,14 @@ def text_required(value):
     if not isinstance(value, str) or not value.strip():
         raise ValidationError(_('A documented reason is required.'))
     return value.strip()
+
+
+def atomic(method):
+    @wraps(method)
+    def wrapped(self, *args, **kwargs):
+        with self.env.cr.savepoint():
+            return method(self, *args, **kwargs)
+    return wrapped
 
 
 def authorize(record, roles=('payroll', 'manager')):
@@ -84,7 +93,10 @@ class FinancialEvidence(models.AbstractModel):
         return super().message_post(**kwargs)
 
     def message_notify(self, **kwargs):
-        raise AccessError(_('Use internal notes on the authorized financial record.'))
+        self.check_access('read')
+        if kwargs.get('partner_ids'):
+            self.message_subscribe(kwargs['partner_ids'])
+        return super().message_notify(**kwargs)
 
     @api.model
     def _read_group(self, domain, groupby=(), aggregates=(), having=(), offset=0, limit=None, order=None):

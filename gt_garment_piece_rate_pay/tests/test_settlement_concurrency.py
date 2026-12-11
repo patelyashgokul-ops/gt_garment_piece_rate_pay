@@ -1,0 +1,155 @@
+"""Real concurrent PostgreSQL transactions; only disposable test DBs are used.
+
+Each contender establishes a repeatable-read snapshot before the barrier. A
+serialization failure starts a new transaction, matching Odoo's retry boundary.
+No workflow catches database errors or commits partial business operations.
+"""
+import json
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+from threading import Barrier
+from uuid import uuid4
+from psycopg2.errors import SerializationFailure
+from odoo import api, Command, SUPERUSER_ID
+from odoo.exceptions import UserError
+from odoo.tests import TransactionCase, new_test_user, tagged
+from ..models.bundle import production_today
+
+
+@tagged('post_install', '-at_install', 'phase4')
+class TestSettlementConcurrency(TransactionCase):
+    def race(self, scenario):
+        self.assertTrue(self.cr.dbname.startswith('gpr_p1_test_'))
+        token = uuid4().hex
+        with self.env.registry.cursor() as cr:
+            env = api.Environment(cr, SUPERUSER_ID, {'no_reset_password':True})
+            company = env['res.company'].create({'name':'Financial race '+token})
+            env = env(context={'allowed_company_ids':company.ids,'no_reset_password':True})
+            users = {role:new_test_user(env,login='p4_'+token+'_'+role,
+                groups='base.group_user,gt_garment_piece_rate_pay.group_'+role,company_id=company.id,
+                company_ids=[Command.set(company.ids)]) for role in ('manager','payroll','supervisor')}
+            product = env['product.product'].create({'name':'Concurrent garment'})
+            operation = env['gt.gpr.operation'].create(dict(name='Concurrent seam',company_id=company.id))
+            line = env['gt.gpr.production.line'].create(dict(name='Concurrent line',company_id=company.id))
+            employee = env['hr.employee'].create(dict(name='Concurrent worker',company_id=company.id))
+            worker = env['gt.gpr.worker'].create(dict(employee_id=employee.id,company_id=company.id,
+                production_line_id=line.id,allowed_operation_ids=[Command.set(operation.ids)]))
+            env['gt.gpr.style.operation'].create(dict(company_id=company.id,product_id=product.id,operation_id=operation.id))
+            manager = env(user=users['manager'].id)
+            rate = manager['gt.gpr.rate'].create(dict(company_id=company.id,operation_id=operation.id,date_start='2026-01-01',rate_amount=2.5,agreement_reference='Signed race agreement'))
+            rate.action_approve()
+            bundle = manager['gt.gpr.bundle'].create(dict(company_id=company.id,product_id=product.id,production_line_id=line.id,quantity=100))
+            bundle.action_prepare_operations()
+            bundle.action_open()
+            entry = manager['gt.gpr.work.entry'].submit_production(company.id,worker.id,bundle.operation_ids.id,100,token)
+            manager['gt.gpr.quality.review'].submit_review(entry.id,100,100,0,token+'q')
+            earning = manager['gt.gpr.earning.entry'].search([('work_entry_id','=',entry.id)])
+            today = str(production_today(manager['gt.gpr.sheet']))
+            scope = dict(company_id=company.id,date_start=today,date_end=today,period_type='daily')
+            payroll = env(user=users['payroll'].id)
+            base = dict(company=company.id,user=users['payroll'].id,scope=scope)
+            first = dict(base,action='generate',token=token+'a')
+            second = dict(base,action='generate',token=token+'b')
+            sheet = False
+            if scenario in ('reservation_release','cancel_approval','duplicate_approval','refresh'):
+                sheet = payroll['gt.gpr.sheet'].generate_sheet(scope,token+'initial')
+                if scenario in ('cancel_approval','duplicate_approval'):
+                    sheet.action_submit(users['supervisor'].id)
+                    sheet.review_ids.with_user(users['supervisor']).action_review('Verified production')
+                    first = dict(base,user=users['manager'].id,action='approve',sheet=sheet.id)
+                    second = dict(first,action='cancel') if scenario == 'cancel_approval' else dict(first)
+                elif scenario == 'reservation_release':
+                    first = dict(base,action='cancel',sheet=sheet.id)
+                else:
+                    first = dict(base,action='refresh',sheet=sheet.id)
+                    second = dict(first)
+            adjustment_ids = []
+            if scenario in ('adjustment','negative_limit','duplicate_correction'):
+                for i in range(1 if scenario == 'adjustment' else 2):
+                    adjustment = payroll['gt.gpr.adjustment'].create(dict(company_id=company.id,worker_id=worker.id,
+                        original_earning_id=earning.id,adjustment_type='historical_earnings_correction',amount=-200 if scenario=='negative_limit' else 20,
+                        reason='Authorized calculation correction',calculation_basis='Documented calculation',
+                        correction_case_reference=token if scenario=='duplicate_correction' else token+str(i),external_reference='Permitted correction process'))
+                    adjustment.action_submit()
+                    adjustment_ids.append(adjustment.id)
+                first = dict(base,action='adjustment',user=users['manager'].id,adjustment=adjustment_ids[0])
+                second = dict(first,adjustment=adjustment_ids[-1])
+            if scenario == 'dispute':
+                dispute = payroll['gt.gpr.earnings.dispute'].create(dict(company_id=company.id,worker_id=worker.id,
+                    earning_entry_id=earning.id,dispute_type='incorrect_earnings_amount',worker_statement='Review amount',description='Calculation review'))
+                first = dict(base,user=users['manager'].id,action='dispute',dispute=dispute.id)
+                second = dict(first)
+            cr.commit()
+        barrier = Barrier(2)
+
+        def execute(payload):
+            retries = 0
+            for attempt in range(5):
+                try:
+                    with self.env.registry.cursor() as cursor:
+                        cursor.execute("SET LOCAL lock_timeout='25s'")
+                        cursor.execute("SELECT pg_backend_pid(),current_setting('transaction_isolation')")
+                        backend, isolation = cursor.fetchone()
+                        self.assertEqual(isolation,'repeatable read')
+                        service = api.Environment(cursor,payload['user'],{'allowed_company_ids':[payload['company']]})
+                        if attempt == 0:
+                            barrier.wait(timeout=30)
+                        action = payload['action']
+                        if action == 'generate':
+                            record = service['gt.gpr.sheet'].generate_sheet(payload['scope'],payload['token'])
+                        elif action == 'adjustment':
+                            record = service['gt.gpr.adjustment'].browse(payload['adjustment'])
+                            record.action_approve()
+                        elif action == 'dispute':
+                            record = service['gt.gpr.earnings.dispute'].browse(payload['dispute'])
+                            record.action_resolve('no_financial_change','Reviewed under concurrent request')
+                        else:
+                            record = service['gt.gpr.sheet'].browse(payload['sheet'])
+                            if action == 'cancel': record.action_cancel('Concurrent cancellation')
+                            elif action == 'refresh': record.action_refresh()
+                            else: record.action_approve()
+                        cursor.commit()
+                    return dict(status='ok',id=record.id,backend=backend,retries=retries)
+                except SerializationFailure:
+                    retries += 1
+                except UserError:
+                    return dict(status='rejected',backend=backend,retries=retries)
+            raise AssertionError('Serialization retry budget exhausted')
+
+        with ThreadPoolExecutor(2) as pool:
+            results = list(pool.map(execute,(first,second)))
+        self.assertNotEqual(results[0]['backend'],results[1]['backend'])
+        with self.env.registry.cursor() as cr:
+            env = api.Environment(cr,users['manager'].id,{'allowed_company_ids':company.ids})
+            active = env['gt.gpr.earning.allocation'].search([('company_id','=',company.id),('state','!=','released')])
+            self.assertLessEqual(len(active.earning_entry_id),1)
+            self.assertEqual(len(active),len(active.earning_entry_id)+len(active.adjustment_id))
+            if scenario == 'generate':
+                self.assertEqual(sorted(r['status'] for r in results),['ok','rejected'])
+                self.assertEqual(len(active),1)
+            elif scenario == 'cancel_approval':
+                current=env['gt.gpr.sheet'].browse(sheet.id)
+                self.assertIn(current.state,('approved','cancelled'))
+                self.assertEqual(len(active),1 if current.state=='approved' else 0)
+                self.assertEqual(sorted(r['status'] for r in results),['ok','rejected'])
+            elif scenario in ('negative_limit','duplicate_correction'):
+                approved=env['gt.gpr.adjustment'].browse(adjustment_ids).filtered(lambda a:a.state=='approved')
+                self.assertEqual(len(approved),1)
+            elif scenario == 'duplicate_approval':
+                self.assertEqual(env['gt.gpr.sheet'].browse(sheet.id).state,'approved')
+                self.assertTrue(all(r['status']=='ok' for r in results))
+            elif scenario == 'adjustment':
+                self.assertEqual(env['gt.gpr.adjustment'].browse(adjustment_ids).state,'approved')
+            elif scenario == 'dispute':
+                self.assertEqual(sorted(r['status'] for r in results),['ok','rejected'])
+        (Path(__file__).resolve().parents[1]/'.test'/f'p4_concurrency_{scenario}.json').write_text(json.dumps(dict(scenario=scenario,results=results),indent=2))
+
+    def test_CC01_generation(self): self.race('generate')
+    def test_CC02_reservation_release(self): self.race('reservation_release')
+    def test_CC03_cancellation_approval(self): self.race('cancel_approval')
+    def test_CC04_duplicate_approval(self): self.race('duplicate_approval')
+    def test_CC05_adjustment_approval(self): self.race('adjustment')
+    def test_CC06_negative_limit(self): self.race('negative_limit')
+    def test_CC07_duplicate_correction(self): self.race('duplicate_correction')
+    def test_CC08_dispute_resolution(self): self.race('dispute')
+    def test_CC09_refresh(self): self.race('refresh')

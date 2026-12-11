@@ -3,7 +3,7 @@ from uuid import uuid4
 from odoo import api, fields, models, _
 from odoo.exceptions import AccessError, ValidationError
 from .bundle import require_role, production_lock, production_today, clean_context
-from .financial_common import authorize, task, text_required
+from .financial_common import authorize, task, text_required, atomic
 
 ADJUSTMENT_TYPES = [(s, s.replace('_', ' ').title()) for s in ('additional_piece_earnings',
     'historical_earnings_correction', 'rework_compensation', 'authorized_manual_compensation')]
@@ -81,6 +81,7 @@ class EarningsAdjustment(models.Model):
             'evidence_attachment_ids', 'external_reference', 'correction_case_reference'}
 
     @api.model_create_multi
+    @atomic
     def create(self, vals_list):
         require_role(self.env, ('payroll', 'manager'))
         self.check_access('create')
@@ -163,6 +164,7 @@ class EarningsAdjustment(models.Model):
             line = earning.production_line_id or rec.rework_id.production_line_id or rec.work_entry_id.production_line_id
             rec._transition({'production_line_id': line.id})
 
+    @atomic
     def action_submit(self):
         authorize(self)
         if self.state == 'submitted':
@@ -177,6 +179,7 @@ class EarningsAdjustment(models.Model):
             task(self, manager, _('Financial adjustment awaiting approval'))
         return True
 
+    @atomic
     def action_approve(self):
         authorize(self, ('manager',))
         if self.state == 'approved':

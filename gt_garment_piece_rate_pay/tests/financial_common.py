@@ -1,9 +1,11 @@
 from uuid import uuid4
 from odoo import fields
+from odoo.tests import tagged
 from .quality_common import QualityCase
 from ..models.bundle import production_today
 
 
+@tagged('phase4')
 class FinancialCase(QualityCase):
     def production(self, qty=100, rate=True, **rate_values):
         if rate:
