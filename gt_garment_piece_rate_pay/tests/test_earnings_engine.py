@@ -5,6 +5,20 @@ from .quality_common import QualityCase
 
 
 class TestEarningsEngine(QualityCase):
+    def test_E12_late_financial_credit_date(self):
+        from datetime import datetime, time, timedelta
+        from odoo import fields
+        day=fields.Date.context_today(self.env['gt.gpr.work.entry'])-timedelta(days=1)
+        e=self.submit(self.bundle(opened=True,production_date=day),100,role='supervisor',work_date=day,backdating_reason='Authorized historical source').with_user(self.users['manager'])
+        q=self.review(e,100,role='manager',inspection_date=day)
+        # Historical unresolved acceptance fixture; no ledger exists yet.
+        self.env.cr.execute('UPDATE gt_gpr_quality_review SET confirmed_at=%s WHERE id=%s',[datetime.combine(day,time(12)),q.id]);self.env.invalidate_all()
+        self.approved(date_end=False)
+        e.action_resolve_rate('Verified historical signed agreement','LATE-2026')
+        ledger=self.ledger(e)
+        self.assertEqual(ledger.work_date,day);self.assertEqual(ledger.acceptance_date,day)
+        self.assertEqual(ledger.earning_date,fields.Date.context_today(e))
+
     def test_E18_database_source_identity(self):
         e=self.production();self.review(e,100);ledger=self.ledger(e)
         with self.assertRaises(UniqueViolation),self.cr.savepoint():

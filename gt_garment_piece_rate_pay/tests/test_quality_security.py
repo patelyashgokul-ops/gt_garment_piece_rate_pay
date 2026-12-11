@@ -74,6 +74,25 @@ class TestQualitySecurity(QualityCase):
         self.assertFalse(enabled.with_context(allowed_company_ids=self.other_company.ids).search([('work_entry_id','=',e.id)]))
         self.assertEqual(e.rate_snapshot_ids.company_id,self.company)
 
+    def test_mixed_currency_totals_rejected(self):
+        from odoo import Command
+        from ..models.earning_entry import EarningEntry
+        e=self.production();self.review(e,100)
+        currency=self.env['res.currency'].search([('id','!=',self.company.currency_id.id)],limit=1)
+        self.other_company.currency_id=currency
+        line=self.env['gt.gpr.production.line'].create(dict(name='Other line',company_id=self.other_company.id))
+        worker=self.env['gt.gpr.worker'].create(dict(employee_id=self.other_employee.id,company_id=self.other_company.id,production_line_id=line.id,allowed_operation_ids=[Command.set(self.other_operation.ids)]))
+        self.env['gt.gpr.style.operation'].create(dict(company_id=self.other_company.id,product_id=self.product.id,operation_id=self.other_operation.id))
+        other=self.env(context=dict(self.env.context,allowed_company_ids=self.other_company.ids),user=self.other_manager.id)
+        rate=other['gt.gpr.rate'].create(dict(company_id=self.other_company.id,operation_id=self.other_operation.id,date_start='2026-01-01',rate_amount=2,agreement_reference='Other currency agreement'));rate.action_approve()
+        b=other['gt.gpr.bundle'].create(dict(company_id=self.other_company.id,production_line_id=line.id,product_id=self.product.id,quantity=10));b.action_prepare_operations();b.action_open()
+        oe=other['gt.gpr.work.entry'].submit_production(self.other_company.id,worker.id,b.operation_ids.id,10,'currency-total-other')
+        other['gt.gpr.quality.review'].submit_review(oe.id,10,10,0,'currency-quality-other')
+        self.users['manager'].company_ids=[Command.link(self.other_company.id)]
+        ledger=self.env['gt.gpr.earning.entry'].with_user(self.users['manager']).with_context(allowed_company_ids=[self.company.id,self.other_company.id])
+        with self.assertRaises(ValidationError):ledger._read_group([],aggregates=['amount:sum'])
+        self.assertEqual(len(ledger._read_group([],groupby=['company_id'],aggregates=['amount:sum'])),2)
+
     def test_wizard_fractional_inputs(self):
         e=self.production()
         for model,values,role in [('gt.gpr.quality.review.wizard',dict(company_id=self.company.id,work_entry_id=e.id,inspected_quantity=1.5,accepted_quantity=1,rejected_quantity=0),'quality'),('gt.gpr.rework.wizard',dict(company_id=self.company.id,requested_quantity=1.5),'supervisor')]:

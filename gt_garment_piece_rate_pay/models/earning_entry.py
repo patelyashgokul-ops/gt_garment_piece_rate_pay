@@ -64,6 +64,15 @@ class EarningEntry(models.Model):
     _positive = models.Constraint('CHECK(accepted_quantity > 0 AND cumulative_accepted_quantity >= accepted_quantity AND amount >= 0)', 'Invalid standard earning quantities or amount.')
 
     @api.model
+    def _read_group(self, domain, groupby=(), aggregates=(), having=(), offset=0, limit=None, order=None):
+        monetary = any(spec.startswith('amount:') and spec.split(':', 1)[1] not in ('count', 'count_distinct') for spec in aggregates)
+        if monetary and not {'company_id', 'currency_id'}.intersection(groupby):
+            currencies = super()._read_group(domain, groupby=['currency_id'], aggregates=['__count'])
+            if len(currencies) > 1:
+                raise ValidationError(self.env._('Group monetary totals by company or currency. Mixed-currency earnings cannot be combined.'))
+        return super()._read_group(domain, groupby, aggregates, having, offset, limit, order)
+
+    @api.model
     def _credit_event(self, entry, snapshot, event, source_type, earning_date, actor):
         ledger = self.sudo()
         key = f'{event._name}:{event.id}'
