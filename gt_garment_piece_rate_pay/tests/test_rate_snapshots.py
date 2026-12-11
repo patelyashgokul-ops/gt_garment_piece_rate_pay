@@ -48,6 +48,20 @@ class TestRateSnapshots(QualityCase):
         self.assertEqual(e.exception_ids.exception_type,'conflicting_rate')
         self.review(e,100);self.assertFalse(self.ledger(e))
 
+    def test_invalid_currency_relationship(self):
+        rate=self.approved(date_end=False)
+        currency=self.env['res.currency'].search([('id','!=',self.company.currency_id.id)],limit=1)
+        self.env.cr.execute('UPDATE gt_gpr_rate SET currency_id=%s WHERE id=%s',[currency.id,rate.id]);self.env.invalidate_all()
+        e=self.production(rate=False)
+        self.assertFalse(e.rate_snapshot_ids)
+        self.assertEqual(e.exception_ids.exception_type,'invalid_rate_configuration')
+        self.review(e,100);self.assertFalse(self.ledger(e));self.assertEqual(e.accepted_quantity,100)
+
+    def test_resolution_evidence_and_company(self):
+        e=self.production(rate=False)
+        with self.assertRaises(ValidationError):e.action_resolve_rate('')
+        with self.assertRaises(AccessError):e.with_user(self.other_manager).with_context(allowed_company_ids=self.other_company.ids).action_resolve_rate('Foreign evidence')
+
     def test_retry_does_not_resolve_missing_rate(self):
         token=uuid4().hex;b=self.bundle(opened=True)
         e=self.submit(b,100,token=token)

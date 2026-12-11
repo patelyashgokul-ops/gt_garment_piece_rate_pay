@@ -21,7 +21,7 @@ class RateSnapshot(models.Model):
     rate_amount_snapshot = fields.Float(required=True, digits=(20, 6))
     rate_basis_qty_snapshot = fields.Integer(required=True)
     currency_id = fields.Many2one('res.currency', required=True, ondelete='restrict')
-    currency_rounding_snapshot = fields.Float(required=True, digits=(20, 8))
+    currency_rounding_snapshot = fields.Float(required=True)
     rate_scope_snapshot = fields.Char(required=True)
     agreement_reference_snapshot = fields.Char(required=True)
     resolved_at = fields.Datetime(required=True)
@@ -47,7 +47,8 @@ class RateSnapshot(models.Model):
         if (rate.company_id != entry.company_id or rate.currency_id != entry.company_id.currency_id
                 or not math.isfinite(rate.rate_amount) or rate.rate_amount <= 0
                 or rate.rate_basis_qty not in (1, 10, 100) or not rate.agreement_reference
-                or not math.isfinite(rate.currency_id.rounding) or rate.currency_id.rounding <= 0):
+                or not math.isfinite(rate.currency_id.rounding) or rate.currency_id.rounding <= 0
+                or not math.isfinite(rate.rate_amount * entry.completed_quantity / rate.rate_basis_qty)):
             self.env['gt.gpr.exception']._raise_condition(entry, 'invalid_rate_configuration',
                 _('The eligible historical agreement has invalid currency, basis or approval evidence.'))
             return self.browse()
