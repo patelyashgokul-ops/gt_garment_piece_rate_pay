@@ -3,6 +3,16 @@ from .financial_common import FinancialCase
 
 
 class TestEarningsAdjustment(FinancialCase):
+    def test_decimal_correction_limit_exact_boundary(self):
+        earning = self.earning(qty=1,rate_amount=.3)
+        for correction in (-.1,-.2):
+            self.approve_adjustment(self.adjustment(earning,amount=correction,
+                adjustment_type='historical_earnings_correction',external_reference='Permitted calculation correction'))
+        sheet = self.generate()
+        self.assertEqual(sheet.total_earnings,0)
+        self.assertEqual(sheet.total_accepted_quantity,1)
+        self.approve(sheet)
+
     def test_AD01_AD12_AD20_AD21_positive_workflow(self):
         earning = self.earning()
         original = earning.amount
