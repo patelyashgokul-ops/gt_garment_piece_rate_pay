@@ -36,8 +36,8 @@ class PieceRate(models.Model):
     _positive = models.Constraint("CHECK(rate_amount > 0 AND rate_amount < 'Infinity'::numeric AND rate_amount != 'NaN'::numeric)", 'Agreed rate must be finite and strictly positive.')
     _basis = models.Constraint('CHECK(rate_basis_qty IN (1, 10, 100))', 'Rate basis must be 1, 10 or 100 pieces.')
     _dates = models.Constraint('CHECK(date_end IS NULL OR date_end >= date_start)', 'End date cannot precede start date.')
-    _approval_audit = models.Constraint("CHECK(state NOT IN ('approved', 'retired') OR (approved_by IS NOT NULL AND approved_at IS NOT NULL AND length(trim(agreement_reference)) > 0))", 'Approval requires an actor, timestamp and agreement reference.')
-    _retirement_audit = models.Constraint("CHECK(state != 'retired' OR (date_end IS NOT NULL AND retired_by IS NOT NULL AND retired_at IS NOT NULL AND length(trim(retirement_reason)) > 0))", 'Retirement requires an end date and audit information.')
+    _approval_audit = models.Constraint("CHECK(state NOT IN ('approved', 'retired') OR (approved_by IS NOT NULL AND approved_at IS NOT NULL AND coalesce(length(trim(agreement_reference)), 0) > 0))", 'Approval requires an actor, timestamp and agreement reference.')
+    _retirement_audit = models.Constraint("CHECK(state != 'retired' OR (date_end IS NOT NULL AND retired_by IS NOT NULL AND retired_at IS NOT NULL AND coalesce(length(trim(retirement_reason)), 0) > 0))", 'Retirement requires an end date and audit information.')
 
     def init(self):
         # One custom guard per company serializes eligibility mutations. A row

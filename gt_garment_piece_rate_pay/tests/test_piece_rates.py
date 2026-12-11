@@ -73,6 +73,11 @@ class TestPieceRates(GPRCase):
         self.assertEqual(injected.state,'draft')
         self.assertFalse(injected.approved_by)
         self.assertFalse(injected.approved_at)
+        no_reference=self.rate(agreement_reference=False)
+        self.env.flush_all()
+        with self.assertRaises(CheckViolation), self.cr.savepoint():
+            self.cr.execute('UPDATE gt_gpr_rate SET state=%s,approved_by=%s,approved_at=now() WHERE id=%s',
+                            ['approved',self.users['manager'].id,no_reference.id])
 
     def test_t23_overlap(self):
         self.approved()
