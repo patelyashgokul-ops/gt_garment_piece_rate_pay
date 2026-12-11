@@ -22,6 +22,7 @@ class TestProductionPerformance(ProductionCase):
         model = self.as_role('gt.gpr.work.entry','operator')
         seed = model.submit_production(self.company.id,self.worker.id,bundles[0].operation_ids[0].id,1,'volume-seed')
         template = seed.copy_data()[0]
+        template.update(state='recorded',recorded_at=seed.recorded_at,recorded_by=seed.recorded_by.id)
         fixture_values = []
         for b in bundles:
             for op in b.operation_ids:
