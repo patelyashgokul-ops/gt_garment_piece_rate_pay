@@ -116,6 +116,7 @@ class TestFinancialPerformance(FinancialCase):
         measure('draft_refresh',lambda:sheet.action_refresh())
         sheet.action_submit(self.users['supervisor'].id)
         review = sheet.review_ids.with_user(self.users['supervisor'])
+        review.invalidate_recordset()
         measure('supervisor_review_loading',lambda:review.read(['name','operational_review_lines','accepted_operation_quantity']))
         review.action_review('Representative operational evidence reviewed; excluded follow-up remains open')
         measure('manager_approval',lambda:sheet.with_user(self.users['manager']).action_approve('Independently valid credits approved; historical follow-up remains open'))
@@ -126,5 +127,6 @@ class TestFinancialPerformance(FinancialCase):
             existing_reserved_sheets=50,existing_approved_sheets=50,unresolved_exceptions=20),
             fixture_creation_seconds=round(fixture_seconds,3),timings_seconds=observed,
             generated_sources=sheet.earning_entry_count,generated_adjustments=sheet.adjustment_count,
-            method='Trusted bulk ORM evidence fixture, reconciled before timing. Timed operations use ordinary users and public workflows; no throughput threshold asserted.')
+            review_read_cache='invalidated before measurement',
+            method='Trusted bulk ORM evidence fixture, reconciled before timing. Timed operations use ordinary users and public workflows in one transaction; no network/browser time or throughput threshold is asserted.')
         (Path(__file__).resolve().parents[1]/'.test/phase4_performance.json').write_text(json.dumps(report,indent=2))
