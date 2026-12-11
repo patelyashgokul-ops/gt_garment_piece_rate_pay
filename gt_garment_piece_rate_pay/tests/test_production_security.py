@@ -30,7 +30,10 @@ class TestProductionSecurity(ProductionCase):
         self.rate()
         for role in ('operator','supervisor','quality'):
             with self.assertRaises(AccessError): self.as_role('gt.gpr.rate',role).search_read([],['rate_amount'])
-        self.assertFalse(any('rate_amount' in name or 'earning' in name for name in self.env['gt.gpr.work.entry']._fields))
+            # Phase 3 adds financial fields to the model, restricted at field
+            # level. Verify the actual operational user's metadata contract.
+            visible = self.as_role('gt.gpr.work.entry', role).fields_get()
+            self.assertFalse(any('rate_amount' in name or 'earning' in name for name in visible))
 
     def test_SEC07_search_isolation(self):
         b = self.bundle(opened=True)
