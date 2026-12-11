@@ -97,7 +97,7 @@ class EarningsAdjustment(models.Model):
                 raise ValidationError(_('Amount must be finite.'))
             vals.update(name='GPR-ADJ/' + uuid4().hex, state='draft', requested_by=self.env.uid, requested_at=fields.Datetime.now())
             prepared.append(vals)
-        record = super(EarningsAdjustment, clean_context(self).with_context(mail_create_nosubscribe=True, mail_create_nolog=True)).create(prepared)
+        record = self._generate(prepared).with_user(self.env.user)
         record._validate_adjustment()
         return record
 

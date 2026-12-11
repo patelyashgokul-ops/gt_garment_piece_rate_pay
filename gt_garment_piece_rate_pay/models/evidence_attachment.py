@@ -3,6 +3,7 @@ from odoo import api, models, _
 from odoo.exceptions import AccessError
 
 EVIDENCE = {'gt.gpr.quality.review', 'gt.gpr.rework', 'gt.gpr.exception', 'gt.gpr.rate.snapshot', 'gt.gpr.earning.entry'}
+EVIDENCE |= {'gt.gpr.sheet', 'gt.gpr.adjustment', 'gt.gpr.earnings.dispute'}
 
 
 class EvidenceAttachment(models.Model):
