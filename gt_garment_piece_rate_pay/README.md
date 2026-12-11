@@ -11,6 +11,11 @@ Install from the custom addons path with Community dependencies `base`, `mail`,
 settings. The app opens Configuration: Operations, Production Lines, Style
 Operations, Workers, and (for payroll officers/managers) Piece Rates.
 
+This actual Odoo 20 source uses the unified `ir.access` API for both group
+permissions and global company restrictions. The addon therefore loads
+`security/ir.access.csv` instead of the proposed obsolete `ir.model.access.csv`
+filename, and defines company restrictions with `operation` and `domain`.
+
 Workers reference `hr.employee`; only the public work name and active eligibility
 flag are projected using Odoo's narrowly scoped related-field computation.
 No HR officer/administrator groups are implied. Employee and supervisor links

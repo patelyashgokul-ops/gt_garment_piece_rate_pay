@@ -99,3 +99,16 @@ class TestSecurity(GPRCase):
         with self.assertRaises(AccessError):
             message.with_user(self.users['operator']).read(['body'])
         self.assertTrue(message.with_user(self.users['payroll']).read(['body']))
+
+    def test_protected_services_not_rpc(self):
+        for name in ('_resolve_rate','_calculate_amount','_lock_companies','_latest_recorded_work_date'):
+            with self.assertRaises(AccessError):
+                call_kw(self.as_role('gt.gpr.rate','manager'),name,[],{})
+
+    def test_import_cannot_approve(self):
+        model=self.as_role('gt.gpr.rate','payroll')
+        result=model.load(['operation_id/.id','date_start','rate_amount','state','agreement_reference'],
+                          [[str(self.operation.id),'2026-01-01','5','approved','Imported reference']])
+        self.assertFalse(result['ids'])
+        self.assertTrue(result['messages'])
+        self.assertFalse(model.search([('agreement_reference','=','Imported reference')]))
