@@ -1,6 +1,7 @@
-from odoo import fields, models, _
+from odoo import api, fields, models, _
 from odoo.exceptions import AccessError, ValidationError
 from ..models.bundle import require_role
+from ..models.quality_common import quantity
 
 
 class ReworkWizard(models.TransientModel):
@@ -19,6 +20,21 @@ class ReworkWizard(models.TransientModel):
     rejected_quantity = fields.Integer()
     work_date = fields.Date(default=fields.Date.context_today)
     notes = fields.Text()
+
+    @api.model_create_multi
+    def create(self, vals_list):
+        for vals in vals_list:
+            for key in ('requested_quantity', 'accepted_quantity', 'rejected_quantity'):
+                if key in vals:
+                    vals[key] = quantity(vals[key])
+        return super().create(vals_list)
+
+    def write(self, vals):
+        vals = dict(vals)
+        for key in ('requested_quantity', 'accepted_quantity', 'rejected_quantity'):
+            if key in vals:
+                vals[key] = quantity(vals[key])
+        return super().write(vals)
 
     def action_apply(self):
         self.ensure_one()

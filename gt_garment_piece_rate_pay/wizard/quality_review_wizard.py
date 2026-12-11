@@ -2,6 +2,7 @@ from uuid import uuid4
 from odoo import api, fields, models, _
 from odoo.exceptions import AccessError
 from ..models.bundle import require_role
+from ..models.quality_common import quantity
 
 
 class QualityReviewWizard(models.TransientModel):
@@ -26,6 +27,21 @@ class QualityReviewWizard(models.TransientModel):
     inspection_notes = fields.Text()
     inspection_date = fields.Date(required=True, default=fields.Date.context_today)
     request_token = fields.Char(required=True, default=lambda self: uuid4().hex, readonly=True)
+
+    @api.model_create_multi
+    def create(self, vals_list):
+        for vals in vals_list:
+            for key in ('inspected_quantity', 'accepted_quantity', 'rejected_quantity'):
+                if key in vals:
+                    vals[key] = quantity(vals[key])
+        return super().create(vals_list)
+
+    def write(self, vals):
+        vals = dict(vals)
+        for key in ('inspected_quantity', 'accepted_quantity', 'rejected_quantity'):
+            if key in vals:
+                vals[key] = quantity(vals[key])
+        return super().write(vals)
 
     @api.onchange('work_entry_id')
     def _onchange_entry(self):
