@@ -127,11 +127,21 @@ class EarningsSheet(models.Model):
         if scope['production_line_ids']:
             earnings_domain += [('production_line_id', 'in', scope['production_line_ids'])]
             adjustments_domain += [('production_line_id', 'in', scope['production_line_ids'])]
-        earnings = self.env['gt.gpr.earning.entry'].with_context(active_test=False).search(earnings_domain, order='id')
-        adjustments = self.env['gt.gpr.adjustment'].with_context(active_test=False).search(adjustments_domain, order='id') if scope['include_approved_adjustments'] else self.env['gt.gpr.adjustment']
-        active = self.env['gt.gpr.earning.allocation'].search([('company_id', '=', scope['company_id']),
-            ('state', '!=', 'released'), '|', ('earning_entry_id', 'in', earnings.ids), ('adjustment_id', 'in', adjustments.ids)])
-        return earnings - active.earning_entry_id, adjustments - active.adjustment_id, active
+        available = [('allocation_ids', 'not any', [('state', 'in', ['reserved', 'approved'])])]
+        earnings = self.env['gt.gpr.earning.entry'].with_context(active_test=False).search(earnings_domain + available, order='id')
+        adjustments = self.env['gt.gpr.adjustment'].with_context(active_test=False).search(adjustments_domain + available, order='id') if scope['include_approved_adjustments'] else self.env['gt.gpr.adjustment']
+        # Aggregate exclusions in SQL. Carry-forward must never materialize all
+        # previously approved historical sources just to exclude them again.
+        allocated_domain = [('company_id', '=', scope['company_id']), ('state', 'in', ['reserved', 'approved'])]
+        if scope['include_approved_adjustments']:
+            allocated_domain += ['|', ('earning_entry_id', 'any', earnings_domain), ('adjustment_id', 'any', adjustments_domain)]
+        else:
+            allocated_domain += [('earning_entry_id', 'any', earnings_domain)]
+        counts = dict(self.env['gt.gpr.earning.allocation']._read_group(allocated_domain, ['state'], ['__count']))
+        company_currency = self.env['res.company'].browse(scope['company_id']).currency_id
+        if (earnings.currency_id | adjustments.currency_id) - company_currency:
+            raise ValidationError(_('An available historical source has an incompatible currency. Resolve externally; amounts cannot be converted or combined.'))
+        return earnings, adjustments, {'reserved': counts.get('reserved', 0), 'approved': counts.get('approved', 0)}
 
     @api.model
     def _exceptions(self, scope):
@@ -169,8 +179,8 @@ class EarningsSheet(models.Model):
         correction = sum((Decimal(str(a.amount)) for a in adjustments), Decimal(0))
         return dict(candidate_worker_count=len(earnings.worker_id | adjustments.worker_id),
             candidate_earning_count=len(earnings), candidate_adjustment_count=len(adjustments),
-            reserved_source_count=len(active.filtered(lambda a: a.state == 'reserved')),
-            approved_source_count=len(active.filtered(lambda a: a.state == 'approved')),
+            reserved_source_count=active['reserved'],
+            approved_source_count=active['approved'],
             prior_period_entry_count=len(earnings.filtered(lambda e: str(e.earning_date) < scope['date_start'])),
             unresolved_exception_count=len(self._exceptions(scope)), estimated_standard_earnings=float(standard),
             estimated_adjustment_amount=float(correction), estimated_total_earnings=float(standard + correction))
@@ -198,8 +208,8 @@ class EarningsSheet(models.Model):
                 currency_id=company.currency_id.id, generation_date=fields.Datetime.now(),
                 prepared_by=self.env.uid, prepared_at=fields.Datetime.now(), responsible_id=self.env.uid,
                 revision_number=1, state='draft', request_token=token, request_fingerprint=digest,
-                generation_result=canonical(dict(reserved_excluded=len(active.filtered(lambda a: a.state == 'reserved')),
-                    approved_excluded=len(active.filtered(lambda a: a.state == 'approved')), earning_count=len(earnings), adjustment_count=len(adjustments))))
+                generation_result=canonical(dict(reserved_excluded=active['reserved'],
+                    approved_excluded=active['approved'], earning_count=len(earnings), adjustment_count=len(adjustments))))
             sheet = self._generate(vals).with_user(self.env.user)
             sheet._reserve(earnings, adjustments)
             sheet._recalculate()
