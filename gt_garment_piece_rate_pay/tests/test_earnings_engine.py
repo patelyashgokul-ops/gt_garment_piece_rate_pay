@@ -5,6 +5,19 @@ from .quality_common import QualityCase
 
 
 class TestEarningsEngine(QualityCase):
+    def test_deferred_acceptance_date_survives_inspector_timezone_change(self):
+        from odoo import fields
+        inspector=self.users['quality']
+        inspector.tz='Etc/GMT+12'
+        day=fields.Date.context_today(self.as_role('gt.gpr.work.entry','quality').with_context(tz=inspector.tz))
+        e=self.submit(self.bundle(opened=True,production_date=day),100,role='supervisor',work_date=day,backdating_reason='Authorized original work evidence').with_user(self.users['manager'])
+        q=self.review(e,100)
+        actual_day=fields.Date.context_today(q.with_context(tz=inspector.tz),timestamp=q.confirmed_at)
+        inspector.tz='Pacific/Kiritimati'
+        self.approved(date_end=False)
+        e.action_resolve_rate('Historical agreement verified after inspector profile update','TZ-AUDIT')
+        self.assertEqual(self.ledger(e).acceptance_date,actual_day)
+
     def test_E12_late_financial_credit_date(self):
         from datetime import datetime, time, timedelta
         from odoo import fields
