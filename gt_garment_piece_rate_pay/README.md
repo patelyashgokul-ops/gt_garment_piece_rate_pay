@@ -178,6 +178,15 @@ not a publication-ready complete six-phase application.
 
 ## Phase 3 quality and earnings engine
 
+Final recheck also protects the work-entry earnings summary from live currency
+rerounding. Acceptance business dates are captured on the confirmed review/rework
+source, so later inspector timezone changes cannot alter deferred financial dates.
+Evidence validates contextual defaults before creation, permits only an owned staged
+composer upload to bind to an authorized source, and rejects source changes or
+financial attachment links into operational chatter. Previously confirmed acceptance
+events missing a captured business date require verified historical source evidence
+before new financial credit; the engine does not guess from a changed user profile.
+
 Quality inspectors use Production > Inspect Production to inspect a valid work
 entry in whole pieces. A draft consumes no pending quantity. Confirmation can
 occur after bundle closure; closure never implies quality approval. Rejection
