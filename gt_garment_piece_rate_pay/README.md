@@ -1,6 +1,6 @@
-# Garment Piece-Rate Pay â€” Phase 2
+# Garment Piece-Rate Pay - Phase 3
 
-Golok Technology Â· Odoo 20 Community Â· 20.0.3.0.0 Â· OPL-1 Â· USD 179
+Golok Technology | Odoo 20 Community | 20.0.3.0.0 | OPL-1 | USD 179
 
 Phase 2 adds production bundles, independent operation capacities, immutable
 production evidence, a keyboard-input barcode scan station, audited voiding and
