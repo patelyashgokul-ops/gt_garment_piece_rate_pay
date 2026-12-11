@@ -50,7 +50,8 @@ class TestRateSnapshots(QualityCase):
 
     def test_invalid_currency_relationship(self):
         rate=self.approved(date_end=False)
-        currency=self.env['res.currency'].search([('id','!=',self.company.currency_id.id)],limit=1)
+        currency=self.env['res.currency'].with_context(active_test=False).search([('id','!=',self.company.currency_id.id)],limit=1)
+        self.assertTrue(currency)
         self.env.cr.execute('UPDATE gt_gpr_rate SET currency_id=%s WHERE id=%s',[currency.id,rate.id]);self.env.invalidate_all()
         e=self.production(rate=False)
         self.assertFalse(e.rate_snapshot_ids)

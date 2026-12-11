@@ -78,7 +78,9 @@ class TestQualitySecurity(QualityCase):
         from odoo import Command
         from ..models.earning_entry import EarningEntry
         e=self.production();self.review(e,100)
-        currency=self.env['res.currency'].search([('id','!=',self.company.currency_id.id)],limit=1)
+        currency=self.env['res.currency'].with_context(active_test=False).search([('id','!=',self.company.currency_id.id)],limit=1)
+        self.assertTrue(currency)
+        currency.active=True
         self.other_company.currency_id=currency
         line=self.env['gt.gpr.production.line'].create(dict(name='Other line',company_id=self.other_company.id))
         worker=self.env['gt.gpr.worker'].create(dict(employee_id=self.other_employee.id,company_id=self.other_company.id,production_line_id=line.id,allowed_operation_ids=[Command.set(self.other_operation.ids)]))
