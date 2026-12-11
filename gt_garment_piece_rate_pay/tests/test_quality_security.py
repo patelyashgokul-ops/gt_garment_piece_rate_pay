@@ -59,6 +59,11 @@ class TestQualitySecurity(QualityCase):
             with self.assertRaises(AccessError):ledger.with_user(self.users[role]).export_data(['name','amount'])
             self.assertFalse(self.as_role('gt.gpr.exception',role).search([('work_entry_id','=',e.id)]))
 
+    def test_financial_exception_has_no_operational_followers(self):
+        e=self.production(rate=False)
+        self.assertFalse(e.exception_ids.message_follower_ids)
+        with self.assertRaises(AccessError):e.exception_ids.message_subscribe(self.users['operator'].partner_id.ids)
+
     def test_SEC_multi_company_selection(self):
         from odoo import Command
         manager=self.users['manager']

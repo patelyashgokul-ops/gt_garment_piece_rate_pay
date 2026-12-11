@@ -38,6 +38,24 @@ class EarningsException(models.Model):
     state = fields.Selection([(s, s.replace('_', ' ').title()) for s in ('open', 'in_review', 'resolved')], required=True, index=True)
     deduplication_key = fields.Char(required=True, index=True)
 
+    @api.model
+    def _generate(self, values):
+        # Operational workflows may detect financial issues. Their actual actor is
+        # retained in detected_by without subscribing that actor to financial mail.
+        protected = self.with_context(mail_create_nosubscribe=True, mail_create_nolog=True, tracking_disable=True)
+        return super(EarningsException, protected)._generate(values)
+
+    def message_subscribe(self, partner_ids=None, subtype_ids=None):
+        self.check_access('read')
+        for rec in self:
+            if rec.exception_category == 'financial' and partner_ids:
+                permitted = self.env['res.users'].sudo().search([('partner_id', 'in', partner_ids),
+                    ('company_ids', 'in', rec.company_id.ids), ('active', '=', True)])
+                permitted = permitted.filtered(lambda u: any(u.has_group('gt_garment_piece_rate_pay.group_' + role) for role in ('manager', 'payroll')))
+                if set(partner_ids) - set(permitted.partner_id.ids):
+                    raise AccessError(_('Financial exception notifications require authorized financial recipients.'))
+        return super().message_subscribe(partner_ids=partner_ids, subtype_ids=subtype_ids)
+
     def init(self):
         self.env.cr.execute("CREATE UNIQUE INDEX IF NOT EXISTS gt_gpr_exception_open_condition ON gt_gpr_exception(deduplication_key) WHERE state != 'resolved'")
 
