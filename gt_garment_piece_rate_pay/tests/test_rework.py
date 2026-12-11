@@ -3,6 +3,18 @@ from .quality_common import QualityCase
 
 
 class TestRework(QualityCase):
+    def test_R03_R04_non_rejected_lineage(self):
+        e=self.production();q=self.review(e,40)
+        with self.assertRaises(ValidationError):self.assignment(q,1)
+
+    def test_R21_R23_assignment_authorization(self):
+        e=self.production();q=self.review(e,80,20)
+        values=dict(source_quality_review_id=q.id,rework_worker_id=self.worker.id,requested_quantity=5)
+        for role in ('operator','quality','payroll'):
+            with self.assertRaises(AccessError):self.as_role('gt.gpr.rework',role).create(values)
+        foreign=self.env['gt.gpr.worker'].create(dict(employee_id=self.other_employee.id,company_id=self.other_company.id))
+        with self.assertRaises((AccessError,ValidationError)):self.assignment(q,5,worker=foreign)
+        with self.assertRaises(AccessError):self.as_role('gt.gpr.rework','manager').create(dict(values,work_entry_id=e.id))
     def test_R01_R17_repeated_recovery_lineage(self):
         e=self.production();q=self.review(e,80,20)
         r=self.assignment(q,15)

@@ -52,6 +52,28 @@ class TestQualitySecurity(QualityCase):
         for model in ('gt.gpr.earning.entry','gt.gpr.rate.snapshot','gt.gpr.exception'):
             with self.assertRaises(AccessError):self.as_role(model,'manager').with_context(gpr_internal=True,sudo=True,default_state='available').create({})
 
+    def test_SEC07_SEC16_exports_and_payroll_writes(self):
+        e=self.production();self.review(e,100);ledger=self.ledger(e)
+        with self.assertRaises(AccessError):ledger.with_user(self.users['payroll']).write({'amount':1})
+        for role in ('operator','supervisor','quality'):
+            with self.assertRaises(AccessError):ledger.with_user(self.users[role]).export_data(['name','amount'])
+            self.assertFalse(self.as_role('gt.gpr.exception',role).search([('work_entry_id','=',e.id)]))
+
+    def test_SEC_multi_company_selection(self):
+        from odoo import Command
+        manager=self.users['manager']
+        manager.company_ids=[Command.link(self.other_company.id)]
+        e=self.production();q=self.review(e,80,20)
+        enabled=self.env['gt.gpr.quality.review'].with_user(manager).with_context(allowed_company_ids=[self.other_company.id,self.company.id])
+        self.assertIn(q,enabled.search([('work_entry_id','=',e.id)]))
+        self.assertFalse(enabled.with_context(allowed_company_ids=self.other_company.ids).search([('work_entry_id','=',e.id)]))
+        self.assertEqual(e.rate_snapshot_ids.company_id,self.company)
+
+    def test_wizard_fractional_inputs(self):
+        e=self.production()
+        for model,values,role in [('gt.gpr.quality.review.wizard',dict(company_id=self.company.id,work_entry_id=e.id,inspected_quantity=1.5,accepted_quantity=1,rejected_quantity=0),'quality'),('gt.gpr.rework.wizard',dict(company_id=self.company.id,requested_quantity=1.5),'supervisor')]:
+            with self.assertRaises(ValidationError):self.as_role(model,role).create(values)
+
     def test_backend_view_contracts(self):
         models=('gt.gpr.quality.review','gt.gpr.rework','gt.gpr.earning.entry','gt.gpr.exception')
         for model in models:

@@ -22,7 +22,11 @@ class ExceptionResolutionWizard(models.TransientModel):
             self.quality_review_id.action_report_dispute(self.resolution_notes)
         else:
             self.exception_id.ensure_one()
-            self.exception_id.action_resolve(self.resolution_notes, self.resolution_reference or '')
+            success = self.exception_id.action_resolve(self.resolution_notes, self.resolution_reference or '')
+            if not success:
+                return {'type': 'ir.actions.client', 'tag': 'display_notification', 'params': {
+                    'title': _('Exception Remains Open'), 'message': _('No valid historical agreement was found. Review the approved rate configuration.'),
+                    'type': 'warning', 'sticky': True}}
         return {'type': 'ir.actions.act_window_close'}
 
 
