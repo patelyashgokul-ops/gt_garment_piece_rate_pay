@@ -86,7 +86,10 @@ class WorkEntryQuality(models.Model):
             return False
         events = [(r.confirmed_at, 'initial_acceptance', r.id, r) for r in entry.quality_review_ids if r.state == 'confirmed' and r.accepted_quantity]
         events += [(r.inspected_at, 'rework_recovery', r.id, r) for r in entry.rework_ids if r.state == 'inspected' and r.accepted_quantity]
+        credited = set(self.env['gt.gpr.earning.entry'].sudo().search([('work_entry_id', '=', self.id)]).mapped('source_event_key'))
         for timestamp, source_type, event_id, event in sorted(events, key=lambda item: item[:3]):
+            if f'{event._name}:{event.id}' in credited:
+                continue
             self.env['gt.gpr.earning.entry']._credit_event(entry, snapshot, event, source_type, earning_date, self.env.uid)
         self.invalidate_recordset()
         return True

@@ -23,19 +23,16 @@ class TestEarningsEngine(QualityCase):
         with patch.object(type(self.env['gt.gpr.rate.snapshot']),'_resolve_for_entry',side_effect=RuntimeError('Technical snapshot failure')):
             with self.assertRaises(RuntimeError):self.submit(b,100)
         b.invalidate_recordset();self.assertFalse(b.work_entry_ids)
-    def test_E01_E03_bases(self):
-        for basis,rate,qty,expected in [(1,4,250,1000),(10,35,125,437.5),(100,275,375,1031.25)]:
-            with self.subTest(basis=basis),self.cr.savepoint():
-                e=self.production(qty=qty,rate_amount=rate,rate_basis_qty=basis)
-                q=self.review(e,qty);ledger=self.ledger(e)
-                self.assertEqual(ledger.amount,expected)
-                self.assertEqual(ledger.source_quality_review_id,q)
-                self.assertFalse(ledger.source_rework_id)
-                self.assertEqual(ledger.work_date,e.work_date)
-                self.assertEqual(ledger.acceptance_date,ledger.earning_date)
-                self.assertEqual(ledger.created_by,self.users['quality'])
-                self.invariant(e)
-                break
+    def test_E01_per_piece(self):
+        e=self.production(qty=250,rate_amount=4)
+        q=self.review(e,250);ledger=self.ledger(e)
+        self.assertEqual(ledger.amount,1000)
+        self.assertEqual(ledger.source_quality_review_id,q)
+        self.assertFalse(ledger.source_rework_id)
+        self.assertEqual(ledger.work_date,e.work_date)
+        self.assertEqual(ledger.acceptance_date,ledger.earning_date)
+        self.assertEqual(ledger.created_by,self.users['quality'])
+        self.invariant(e)
 
     def test_E02_per_ten(self):
         e=self.production(qty=125,rate_amount=35,rate_basis_qty=10);self.review(e,125)
