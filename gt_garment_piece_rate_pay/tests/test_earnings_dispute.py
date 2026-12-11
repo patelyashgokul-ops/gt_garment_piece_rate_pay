@@ -3,6 +3,24 @@ from .financial_common import FinancialCase
 
 
 class TestEarningsDispute(FinancialCase):
+    def test_incorrect_worker_attribution_preserves_original_credit(self):
+        earning = self.earning()
+        claimant = self.another_worker()
+        dispute = self.dispute(earning,worker_id=claimant.id,dispute_type='incorrect_worker_attribution')
+        self.assertEqual(dispute.worker_id,claimant)
+        self.assertEqual(dispute.earning_entry_id.worker_id,self.worker)
+        self.assertEqual(earning.amount,250)
+        dispute.action_start_investigation()
+        dispute.with_user(self.users['manager']).action_resolve('operational_followup_required',
+            'Investigate attribution without rewriting the immutable quality or earning source','ATTRIBUTION-CASE')
+        self.assertEqual(earning.worker_id,self.worker)
+
+    def test_disputed_quantity_must_be_whole(self):
+        earning = self.earning()
+        for value in (1.5,-1,float('nan')):
+            with self.assertRaises(ValidationError):
+                self.dispute(earning,disputed_quantity=value)
+
     def test_DS01_DS02_DS03_DS04_dispute_lifecycle(self):
         earning = self.earning()
         dispute = self.dispute(earning)

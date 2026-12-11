@@ -4,6 +4,7 @@ from odoo import api, fields, models, _
 from odoo.exceptions import AccessError, ValidationError
 from .bundle import require_role, production_lock, production_today
 from .financial_common import authorize, assignee, task, text_required, atomic, validate_inputs
+from .quality_common import quantity
 
 DISPUTE_TYPES = [(s, s.replace('_', ' ').title()) for s in ('missing_production_credit', 'incorrect_accepted_quantity',
     'incorrect_rate', 'incorrect_earnings_amount', 'incorrect_worker_attribution', 'missing_rework_compensation', 'duplicate_earnings', 'other')]
@@ -66,6 +67,8 @@ class EarningsDispute(models.Model):
             if set(original) - (self._inputs() | {'company_id', 'currency_id'}):
                 raise AccessError(_('Dispute audit fields are generated server-side.'))
             vals = dict(original)
+            if 'disputed_quantity' in vals:
+                vals['disputed_quantity'] = quantity(vals['disputed_quantity'])
             company = self.env['res.company'].browse(vals.setdefault('company_id', self.env.company.id))
             vals.setdefault('currency_id', company.currency_id.id)
             validate_inputs(self.env, vals, company, {'worker_id':'gt.gpr.worker', 'earning_entry_id':'gt.gpr.earning.entry',
@@ -89,8 +92,13 @@ class EarningsDispute(models.Model):
                     source.check_access('read')
                     if source.company_id != rec.company_id:
                         raise ValidationError(_('Dispute evidence must belong to this company.'))
-            if rec.earning_entry_id and rec.earning_entry_id.worker_id != rec.worker_id:
+            attribution_case = rec.dispute_type == 'incorrect_worker_attribution'
+            rework_case = rec.dispute_type == 'missing_rework_compensation' and rec.rework_id and (
+                rec.rework_id.rework_worker_id == rec.worker_id and rec.rework_id.work_entry_id == rec.earning_entry_id.work_entry_id)
+            if rec.earning_entry_id and rec.earning_entry_id.worker_id != rec.worker_id and not (attribution_case or rework_case):
                 raise ValidationError(_('Disputed earning belongs to another worker.'))
+            if rec.dispute_type == 'missing_rework_compensation' and rec.rework_id and rec.rework_id.rework_worker_id != rec.worker_id:
+                raise ValidationError(_('The compensation claimant must match the rework worker.'))
             if rec.sheet_line_id and (rec.sheet_line_id.sheet_id != rec.sheet_id or rec.sheet_line_id.worker_id != rec.worker_id):
                 raise ValidationError(_('Disputed sheet line is inconsistent.'))
             if rec.work_entry_id and rec.earning_entry_id and rec.earning_entry_id.work_entry_id != rec.work_entry_id:
