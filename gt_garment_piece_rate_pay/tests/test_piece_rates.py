@@ -225,3 +225,16 @@ class TestPieceRates(GPRCase):
         rate.write({'retirement_date':'2099-01-01'})
         with self.assertRaises(ValidationError):
             rate.action_retire()
+
+    def test_company_currency_preserves_historical_agreement(self):
+        currency=self.env['res.currency'].create({'name':'GRH','symbol':'H','rounding':0.01,'active':True})
+        rate=self.approved()
+        original=rate.currency_id
+        with self.assertRaises(ValidationError):
+            self.company.currency_id=currency
+        rate.write({'retirement_date':'2026-01-20','retirement_request_reason':'Historical currency guard'})
+        rate.action_retire()
+        rate.active=False
+        with self.assertRaises(ValidationError):
+            self.company.currency_id=currency
+        self.assertEqual(rate.currency_id,original)

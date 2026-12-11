@@ -43,6 +43,54 @@ class TestMultiCompany(GPRCase):
         self.assertFalse(self.product.company_id)
         self.assertEqual(self.mapping.product_id,self.product)
 
+    def test_reverse_employee_company_change(self):
+        with self.assertRaises(ValidationError):
+            self.employee.write({'company_id':self.other_company.id})
+        self.worker.active=False
+        self.line.active=False
+        with self.assertRaises(ValidationError):
+            self.employee.write({'company_id':self.other_company.id})
+        employee=self.env['hr.employee'].create({'name':'Supervisor without worker profile','company_id':self.company.id})
+        self.env['gt.gpr.production.line'].create({'name':'Supervisor-only line','company_id':self.company.id,'supervisor_id':employee.id})
+        with self.assertRaises(ValidationError):
+            employee.write({'company_id':self.other_company.id})
+
+    def test_reverse_product_company_change(self):
+        for product in (self.product,self.product.product_tmpl_id):
+            with self.assertRaises(ValidationError):
+                product.write({'company_id':self.other_company.id})
+        self.product.product_tmpl_id.company_id=self.company
+        self.product.product_tmpl_id.company_id=False
+        self.assertFalse(self.product.company_id)
+        self.mapping.active=False
+        with self.assertRaises(ValidationError):
+            self.product.product_tmpl_id.company_id=self.other_company
+
+    def test_reverse_product_rate_scope_without_mapping(self):
+        product=self.env['product.product'].create({'name':'Rate-only style','company_id':False})
+        self.approved(product_id=product.id)
+        with self.assertRaises(ValidationError):
+            product.product_tmpl_id.company_id=self.other_company
+
+    def test_reverse_workcenter_company_change(self):
+        wc=self.env['mrp.workcenter'].create({'name':'Linked workcenter','company_id':self.company.id})
+        self.line.workcenter_id=wc
+        with self.assertRaises(ValidationError):
+            wc.company_id=self.other_company
+        with self.assertRaises(ValidationError):
+            wc.resource_id.company_id=self.other_company
+        wc.time_efficiency=90
+        self.assertEqual(wc.time_efficiency,90)
+
+    def test_delegated_source_reassignment(self):
+        with self.assertRaises(ValidationError):
+            self.product.write({'product_tmpl_id':self.other_product.product_tmpl_id.id})
+        wc=self.env['mrp.workcenter'].create({'name':'Linked resource','company_id':self.company.id})
+        foreign=self.env['mrp.workcenter'].create({'name':'Foreign resource','company_id':self.other_company.id})
+        self.line.workcenter_id=wc
+        with self.assertRaises(ValidationError):
+            wc.write({'resource_id':foreign.resource_id.id})
+
 
 @tagged('post_install', '-at_install')
 class TestConcurrency(TransactionCase):
