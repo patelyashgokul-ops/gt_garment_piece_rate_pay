@@ -27,7 +27,7 @@ class TestEarningsAdjustment(FinancialCase):
         entry = self.production()
         review = self.review(entry,80,20)
         other = self.another_worker()
-        rework = self.assignment(review,20,worker=other)
+        rework = self.assignment(review,20,worker=other,notes='Authorized cross-worker rework assignment')
         self.inspect(rework,15,5)
         adj = self.adjustment(worker_id=other.id, adjustment_type='rework_compensation',rework_id=rework.id,amount=15)
         self.approve_adjustment(adj)

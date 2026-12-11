@@ -56,6 +56,18 @@ def assignee(env, user_id, company, roles):
     return user
 
 
+def validate_inputs(env, values, company, links):
+    """Check all caller-supplied source IDs before narrow generated-record sudo."""
+    for key, model in links.items():
+        if not values.get(key):
+            continue
+        source = env[model].with_context(active_test=False).browse(values[key]).exists()
+        source.ensure_one()
+        source.check_access('read')
+        if source.company_id != company:
+            raise ValidationError(_('All source references must belong to the selected company.'))
+
+
 def task(record, user, summary):
     # The destination is either a financial record assigned to a financial user,
     # or a sanitized review assigned to a supervisor. No amounts enter mail.

@@ -43,7 +43,7 @@ class TestSheetApproval(FinancialCase):
 
     def test_EX01_EX03_EX04_EX05_EX06_EX07_partial_approval(self):
         self.earning()
-        entry = self.production(rate=False)
+        entry = self.submit(self.bundle(opened=True),10,role='manager')
         # Existing approved rate means rate=False still resolves that rate.
         # Use an explicit internal financial exception to test excluded evidence.
         issue = self.env['gt.gpr.exception']._raise_condition(entry, 'unresolved_accepted_quantity', 'Uncredited source requires investigation')

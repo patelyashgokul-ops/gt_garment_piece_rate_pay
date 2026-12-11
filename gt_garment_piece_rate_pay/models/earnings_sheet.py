@@ -1,5 +1,6 @@
 from collections import defaultdict
 from decimal import Decimal
+from datetime import timedelta
 from uuid import uuid4
 from odoo import api, fields, models, _
 from odoo.exceptions import AccessError, ValidationError
@@ -150,7 +151,7 @@ class EarningsSheet(models.Model):
             + ([('work_entry_id.production_line_id', 'in', scope['production_line_ids'])] if scope['production_line_ids'] else [])
             + ([] if scope['include_prior_unallocated'] else [('reported_date', '>=', scope['date_start'])]), order='id')
         pending = self.env['gt.gpr.adjustment'].search([('company_id', '=', scope['company_id']), ('state', '=', 'submitted'),
-            ('requested_at', '<', str(fields.Date.to_date(scope['date_end']) + __import__('datetime').timedelta(days=1)))]
+            ('requested_at', '<', str(fields.Date.to_date(scope['date_end']) + timedelta(days=1)))]
             + ([('worker_id', 'in', scope['worker_ids'])] if scope['worker_ids'] else [])
             + ([('production_line_id', 'in', scope['production_line_ids'])] if scope['production_line_ids'] else [])
             + ([] if scope['include_prior_unallocated'] else [('requested_at', '>=', scope['date_start'])]), order='id')

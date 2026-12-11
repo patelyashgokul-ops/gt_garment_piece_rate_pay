@@ -3,7 +3,7 @@ import math
 from odoo import api, fields, models, _
 from odoo.exceptions import AccessError, ValidationError
 from .bundle import require_role, production_lock, production_today
-from .financial_common import authorize, assignee, task, text_required, atomic
+from .financial_common import authorize, assignee, task, text_required, atomic, validate_inputs
 
 DISPUTE_TYPES = [(s, s.replace('_', ' ').title()) for s in ('missing_production_credit', 'incorrect_accepted_quantity',
     'incorrect_rate', 'incorrect_earnings_amount', 'incorrect_worker_attribution', 'missing_rework_compensation', 'duplicate_earnings', 'other')]
@@ -46,6 +46,10 @@ class EarningsDispute(models.Model):
     resolved_at = fields.Datetime(readonly=True)
     state = fields.Selection([(s, s.replace('_', ' ').title()) for s in ('open', 'in_review', 'resolved', 'rejected')], default='open', required=True, readonly=True, index=True)
 
+    @api.onchange('company_id')
+    def _onchange_company(self):
+        self.currency_id = self.company_id.currency_id
+
     def _inputs(self):
         return {'worker_id', 'dispute_type', 'earning_entry_id', 'sheet_id', 'sheet_line_id', 'work_entry_id',
             'quality_review_id', 'rework_id', 'exception_id', 'worker_statement', 'disputed_quantity', 'disputed_amount',
@@ -64,6 +68,9 @@ class EarningsDispute(models.Model):
             vals = dict(original)
             company = self.env['res.company'].browse(vals.setdefault('company_id', self.env.company.id))
             vals.setdefault('currency_id', company.currency_id.id)
+            validate_inputs(self.env, vals, company, {'worker_id':'gt.gpr.worker', 'earning_entry_id':'gt.gpr.earning.entry',
+                'sheet_id':'gt.gpr.sheet', 'sheet_line_id':'gt.gpr.sheet.line', 'work_entry_id':'gt.gpr.work.entry',
+                'quality_review_id':'gt.gpr.quality.review', 'rework_id':'gt.gpr.rework', 'exception_id':'gt.gpr.exception'})
             vals.update(name='GPR-D/' + uuid4().hex, state='open', reported_date=production_today(self), reported_by=self.env.uid)
             prepared.append(vals)
         disputes = self._generate(prepared).with_user(self.env.user)

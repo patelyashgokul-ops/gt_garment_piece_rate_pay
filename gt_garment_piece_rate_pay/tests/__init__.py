@@ -31,3 +31,4 @@ from . import test_earnings_dispute
 from . import test_late_earnings
 from . import test_financial_security
 from . import test_settlement_concurrency
+from . import test_financial_performance

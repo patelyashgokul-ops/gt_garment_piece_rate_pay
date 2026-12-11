@@ -3,7 +3,7 @@ from uuid import uuid4
 from odoo import api, fields, models, _
 from odoo.exceptions import AccessError, ValidationError
 from .bundle import require_role, production_lock, production_today, clean_context
-from .financial_common import authorize, task, text_required, atomic
+from .financial_common import authorize, task, text_required, atomic, validate_inputs
 
 ADJUSTMENT_TYPES = [(s, s.replace('_', ' ').title()) for s in ('additional_piece_earnings',
     'historical_earnings_correction', 'rework_compensation', 'authorized_manual_compensation')]
@@ -54,6 +54,10 @@ class EarningsAdjustment(models.Model):
         ('included_in_approved_sheet', 'Included in Approved Sheet')], compute='_compute_availability', search='_search_availability')
     state = fields.Selection([(s, s.title()) for s in ('draft', 'submitted', 'approved', 'rejected', 'cancelled')], default='draft', required=True, readonly=True, index=True)
 
+    @api.onchange('company_id')
+    def _onchange_company(self):
+        self.currency_id = self.company_id.currency_id
+
     def init(self):
         self.env.cr.execute("CREATE UNIQUE INDEX IF NOT EXISTS gt_gpr_adjustment_rework_once ON gt_gpr_adjustment(rework_id) WHERE state='approved' AND adjustment_type='rework_compensation'")
         self.env.cr.execute("CREATE UNIQUE INDEX IF NOT EXISTS gt_gpr_adjustment_dispute_once ON gt_gpr_adjustment(dispute_id) WHERE state='approved'")
@@ -69,11 +73,10 @@ class EarningsAdjustment(models.Model):
     def _search_availability(self, operator, value):
         if operator not in ('=', '!='):
             return NotImplemented
-        active = self.env['gt.gpr.earning.allocation'].search([('state', '!=', 'released'), ('adjustment_id', '!=', False)])
         if value == 'available':
-            return [('id', 'not in' if operator == '=' else 'in', active.adjustment_id.ids)]
-        ids = active.filtered(lambda a: a.state == ('approved' if value == 'included_in_approved_sheet' else 'reserved')).adjustment_id.ids
-        return [('id', 'in' if operator == '=' else 'not in', ids)]
+            return [('allocation_ids','not any' if operator == '=' else 'any',[('state','!=','released')])]
+        state = 'approved' if value == 'included_in_approved_sheet' else 'reserved'
+        return [('allocation_ids','any' if operator == '=' else 'not any',[('state','=',state)])]
 
     def _editable(self):
         return {'worker_id', 'adjustment_type', 'original_earning_id', 'original_sheet_id', 'original_sheet_line_id',
@@ -94,6 +97,13 @@ class EarningsAdjustment(models.Model):
             vals = dict(original)
             company = self.env['res.company'].browse(vals.setdefault('company_id', self.env.company.id))
             vals.setdefault('currency_id', company.currency_id.id)
+            validate_inputs(self.env, vals, company, {
+                'worker_id':'gt.gpr.worker', 'original_earning_id':'gt.gpr.earning.entry',
+                'original_sheet_id':'gt.gpr.sheet', 'original_sheet_line_id':'gt.gpr.sheet.line',
+                'work_entry_id':'gt.gpr.work.entry', 'rework_id':'gt.gpr.rework',
+                'exception_id':'gt.gpr.exception', 'dispute_id':'gt.gpr.earnings.dispute'})
+            if vals.get('correction_case_reference'):
+                vals['correction_case_reference'] = vals['correction_case_reference'].strip().upper()
             if not math.isfinite(float(vals.get('amount', 0))):
                 raise ValidationError(_('Amount must be finite.'))
             vals.update(name='GPR-ADJ/' + uuid4().hex, state='draft', requested_by=self.env.uid, requested_at=fields.Datetime.now())

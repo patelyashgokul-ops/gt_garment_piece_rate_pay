@@ -71,14 +71,10 @@ class EarningAvailability(models.Model):
         if operator not in ('=', '!=', 'in', 'not in'):
             return NotImplemented
         values = [value] if isinstance(value, str) else value
-        states = []
-        if 'reserved' in values:
-            states.append('reserved')
-        if 'included_in_approved_sheet' in values:
-            states.append('approved')
-        active = self.env['gt.gpr.earning.allocation'].search([('state', 'in', ['reserved', 'approved'])])
-        ids = active.filtered(lambda a: a.state in states).earning_entry_id.ids
+        mapping = {'reserved':'reserved', 'included_in_approved_sheet':'approved'}
+        states = [mapping[v] for v in values if v in mapping]
+        positive = operator in ('=', 'in')
         if 'available' in values:
-            excluded = active.filtered(lambda a: a.state not in states).earning_entry_id.ids
-            return [('id', 'not in' if operator in ('=', 'in') else 'in', excluded)]
-        return [('id', 'in' if operator in ('=', 'in') else 'not in', ids)]
+            excluded = [s for s in ('reserved','approved') if s not in states]
+            return [('allocation_ids', 'not any' if positive else 'any', [('state','in',excluded)])]
+        return [('allocation_ids', 'any' if positive else 'not any', [('state','in',states)])]
