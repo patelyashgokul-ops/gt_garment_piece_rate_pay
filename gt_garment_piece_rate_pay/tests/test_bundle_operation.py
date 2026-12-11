@@ -38,3 +38,9 @@ class TestBundleOperation(ProductionCase):
         op = self.bundle().operation_ids
         for field in ('completed_quantity','state','company_id','operation_name_snapshot'):
             with self.assertRaises(AccessError): op.write({field:False})
+
+    def test_draft_capacity_edit_limit(self):
+        op = self.bundle().operation_ids
+        with self.assertRaises(ValidationError), self.cr.savepoint():
+            op.write({'planned_quantity': 101})
+        self.assertEqual(op.planned_quantity, 100)
