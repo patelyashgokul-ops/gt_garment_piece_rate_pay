@@ -35,6 +35,7 @@ class Rework(models.Model):
     completed_at = fields.Datetime()
     completed_by = fields.Many2one('res.users', ondelete='restrict')
     inspected_at = fields.Datetime(index=True)
+    acceptance_date = fields.Date(readonly=True, help='Business date captured when this recovery inspection is confirmed.')
     inspected_by = fields.Many2one('res.users', ondelete='restrict')
     reason_id = fields.Many2one('gt.gpr.rejection.reason', required=True, check_company=True, ondelete='restrict')
     notes = fields.Text()
@@ -120,8 +121,10 @@ class Rework(models.Model):
         if self.state != 'completed' or accepted + rejected != self.completed_quantity:
             raise ValidationError(_('Inspect the complete quantity of a completed rework attempt.'))
         with self.env.cr.savepoint():
+            now = fields.Datetime.now()
+            acceptance_day = fields.Date.context_today(self.with_context(tz=self.env.user.tz or 'UTC'), timestamp=now)
             self._transition(dict(state='inspected', accepted_quantity=accepted, rejected_quantity=rejected,
-                            inspected_at=fields.Datetime.now(), inspected_by=self.env.uid))
+                            inspected_at=now, inspected_by=self.env.uid, acceptance_date=acceptance_day))
             entry.invalidate_recordset()
             entry._credit_acceptances()
         return True

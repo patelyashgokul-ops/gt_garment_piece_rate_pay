@@ -11,12 +11,15 @@ class TestEarningsEngine(QualityCase):
         inspector.tz='Etc/GMT+12'
         day=fields.Date.context_today(self.as_role('gt.gpr.work.entry','quality').with_context(tz=inspector.tz))
         e=self.submit(self.bundle(opened=True,production_date=day),100,role='supervisor',work_date=day,backdating_reason='Authorized original work evidence').with_user(self.users['manager'])
-        q=self.review(e,100)
+        q=self.review(e,80,20)
+        recovery=self.assignment(q,20)
+        self.inspect(recovery,20,0)
         actual_day=fields.Date.context_today(q.with_context(tz=inspector.tz),timestamp=q.confirmed_at)
         inspector.tz='Pacific/Kiritimati'
         self.approved(date_end=False)
         e.action_resolve_rate('Historical agreement verified after inspector profile update','TZ-AUDIT')
-        self.assertEqual(self.ledger(e).acceptance_date,actual_day)
+        self.assertEqual(len(self.ledger(e)),2)
+        self.assertEqual(set(self.ledger(e).mapped('acceptance_date')),{actual_day})
 
     def test_E12_late_financial_credit_date(self):
         from datetime import datetime, time, timedelta
@@ -25,7 +28,7 @@ class TestEarningsEngine(QualityCase):
         e=self.submit(self.bundle(opened=True,production_date=day),100,role='supervisor',work_date=day,backdating_reason='Authorized historical source').with_user(self.users['manager'])
         q=self.review(e,100,role='manager',inspection_date=day)
         # Historical unresolved acceptance fixture; no ledger exists yet.
-        self.env.cr.execute('UPDATE gt_gpr_quality_review SET confirmed_at=%s WHERE id=%s',[datetime.combine(day,time(12)),q.id]);self.env.invalidate_all()
+        self.env.cr.execute('UPDATE gt_gpr_quality_review SET confirmed_at=%s,acceptance_date=%s WHERE id=%s',[datetime.combine(day,time(12)),day,q.id]);self.env.invalidate_all()
         self.approved(date_end=False)
         e.action_resolve_rate('Verified historical signed agreement','LATE-2026')
         ledger=self.ledger(e)

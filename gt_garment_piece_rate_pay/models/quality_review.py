@@ -53,6 +53,7 @@ class QualityReview(models.Model):
     reviewed_at = fields.Datetime(required=True)
     confirmed_by = fields.Many2one('res.users', ondelete='restrict')
     confirmed_at = fields.Datetime(index=True)
+    acceptance_date = fields.Date(readonly=True, help='Business date captured at confirmation; independent of later inspector timezone changes.')
     request_token = fields.Char(required=True, index=True)
     state = fields.Selection([(s, s.title()) for s in ('draft', 'confirmed', 'cancelled')], required=True, readonly=True)
     _token_unique = models.Constraint('UNIQUE(company_id, request_token)', 'Quality request token already exists.')
@@ -134,7 +135,9 @@ class QualityReview(models.Model):
             raise ValidationError(_('This decision is no longer eligible for confirmation.'))
         business_date(self, self.inspection_date, entry.work_date)
         with self.env.cr.savepoint():
-            self._transition(dict(state='confirmed', confirmed_by=self.env.uid, confirmed_at=fields.Datetime.now()))
+            now = fields.Datetime.now()
+            acceptance_day = fields.Date.context_today(self.with_context(tz=self.env.user.tz or 'UTC'), timestamp=now)
+            self._transition(dict(state='confirmed', confirmed_by=self.env.uid, confirmed_at=now, acceptance_date=acceptance_day))
             entry.invalidate_recordset()
             entry._credit_acceptances()
         return True

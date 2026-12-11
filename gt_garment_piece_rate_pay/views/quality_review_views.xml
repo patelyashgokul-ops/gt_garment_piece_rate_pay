@@ -54,6 +54,7 @@
             <field name="confirmed_at" readonly="1"/>
             <field name="request_token" readonly="1"/>
             <field name="evidence_attachment_ids" readonly="1"/>
+            <field name="acceptance_date" readonly="1"/>
           </group>
         </sheet>
         <chatter/>

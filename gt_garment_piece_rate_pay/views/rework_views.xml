@@ -60,6 +60,7 @@
             <field name="compensation_review_required" readonly="1"/>
             <field name="cancellation_reason" readonly="1"/>
             <field name="evidence_attachment_ids" readonly="1"/>
+            <field name="acceptance_date" readonly="1"/>
           </group>
         </sheet>
         <chatter/>

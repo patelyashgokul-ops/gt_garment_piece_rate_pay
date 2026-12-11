@@ -95,10 +95,9 @@ class EarningEntry(models.Model):
         amount = target - sum((Decimal(str(p.amount)) for p in previous), Decimal(0))
         if amount < 0:
             raise ValidationError('Historical standard credit cannot be negative.')
-        timestamp = event.confirmed_at if source_type == 'initial_acceptance' else event.inspected_at
-        # Acceptance business date belongs to the original confirming actor.
-        inspector = event.confirmed_by if source_type == 'initial_acceptance' else event.inspected_by
-        acceptance_day = fields.Date.context_today(event.with_context(tz=inspector.tz or 'UTC'), timestamp=timestamp)
+        acceptance_day = event.acceptance_date
+        if not acceptance_day:
+            raise ValidationError('The acceptance business date was not captured. Verify the historical source evidence before creating financial credit.')
         vals = source_values(entry)
         vals.update(name=self.env['ir.sequence'].with_company(entry.company_id).next_by_code(self._name) or 'GPR-E/' + uuid4().hex,
             currency_id=snapshot.currency_id.id, rate_snapshot_id=snapshot.id, rate_id=snapshot.rate_id.id,
