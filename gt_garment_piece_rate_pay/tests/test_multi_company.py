@@ -54,6 +54,18 @@ class TestMultiCompany(GPRCase):
         self.env['gt.gpr.production.line'].create({'name':'Supervisor-only line','company_id':self.company.id,'supervisor_id':employee.id})
         with self.assertRaises(ValidationError):
             employee.write({'company_id':self.other_company.id})
+        unused=self.env['hr.employee'].create({'name':'Unreferenced employee','company_id':self.company.id})
+        unused.company_id=self.other_company
+        self.assertEqual(unused.company_id,self.other_company)
+
+    def test_reverse_checks_without_rate_read_privilege(self):
+        hr_user=new_test_user(self.env,login='gpr_reverse_hr_officer',groups='base.group_user,hr.group_hr_user',
+            company_id=self.company.id,company_ids=[Command.set([self.company.id,self.other_company.id])])
+        source=self.employee.with_user(hr_user)
+        with self.assertRaises(AccessError):
+            self.env['gt.gpr.rate'].with_user(hr_user).search([])
+        with self.assertRaises(ValidationError):
+            source.write({'company_id':self.other_company.id})
 
     def test_reverse_product_company_change(self):
         for product in (self.product,self.product.product_tmpl_id):
