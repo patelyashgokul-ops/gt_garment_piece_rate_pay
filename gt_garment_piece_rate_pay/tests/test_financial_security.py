@@ -36,8 +36,10 @@ class TestFinancialSecurity(FinancialCase):
             earning.write({'allocation_status':'available'})
 
     def test_SEC_company_isolation(self):
-        self.earning()
+        earning = self.earning()
         sheet = self.generate()
+        adjustment = self.adjustment(earning)
+        dispute = self.dispute(earning)
         other = sheet.with_user(self.other_manager).with_context(allowed_company_ids=self.other_company.ids)
         with self.assertRaises(AccessError):
             other.read(['total_earnings'])
@@ -45,6 +47,19 @@ class TestFinancialSecurity(FinancialCase):
             other.action_approve()
         with self.assertRaises(AccessError):
             self.generate(company_id=self.other_company.id)
+        for record in (adjustment, dispute, sheet.allocation_ids):
+            with self.assertRaises(AccessError):
+                record.with_user(self.other_manager).with_context(allowed_company_ids=self.other_company.ids).read(['name'])
+
+    def test_SEC18_confidential_aggregation(self):
+        self.earning()
+        self.generate()
+        for role in ('operator','supervisor','quality'):
+            for model, field in (('gt.gpr.sheet','total_earnings'),('gt.gpr.adjustment','amount'),('gt.gpr.earning.allocation','amount_snapshot')):
+                with self.assertRaises(AccessError):
+                    self.as_role(model,role)._read_group([],aggregates=[field+':sum'])
+        with self.assertRaises(AccessError):
+            self.as_role('gt.gpr.rate','supervisor').search([])
 
     def test_SEC_attachment_confidentiality(self):
         earning = self.earning()

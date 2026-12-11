@@ -31,9 +31,9 @@
         <sheet>
           <div class="alert alert-info">Approved piece earnings are payroll-ready entitlements. Approval is not proof of payment, payroll compliance or accounting settlement.</div>
           <group>
-            <field name="name" />
-            <field name="company_id" />
-            <field name="currency_id" />
+            <field name="name" readonly="1" />
+            <field name="company_id" readonly="id != False" />
+            <field name="currency_id" readonly="1" />
           </group>
           <notebook>
             <page string="Financial Inputs">

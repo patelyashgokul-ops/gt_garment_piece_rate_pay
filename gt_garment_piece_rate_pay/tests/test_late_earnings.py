@@ -1,4 +1,6 @@
-from datetime import timedelta
+from datetime import timedelta, datetime, time
+from unittest.mock import patch
+from odoo import fields
 from odoo.exceptions import ValidationError
 from .financial_common import FinancialCase
 
@@ -24,7 +26,8 @@ class TestLateEarnings(FinancialCase):
         # workflow rather than by mutating immutable ledger rows.
         entry = self.production(rate=False)
         day = earning.earning_date - timedelta(days=2)
-        self.review(entry,100,role='manager',inspection_date=day)
+        with patch.object(fields.Datetime,'now',return_value=datetime.combine(day,time(12))):
+            self.review(entry,100,role='manager',inspection_date=day)
         old = self.ledger(entry)
         self.assertEqual(old.earning_date,day)
         sheet = self.generate()

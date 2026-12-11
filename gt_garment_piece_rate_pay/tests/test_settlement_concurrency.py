@@ -50,6 +50,8 @@ class TestSettlementConcurrency(TransactionCase):
             base = dict(company=company.id,user=users['payroll'].id,scope=scope)
             first = dict(base,action='generate',token=token+'a')
             second = dict(base,action='generate',token=token+'b')
+            if scenario == 'supplementary':
+                scope['sheet_type'] = 'supplementary'
             sheet = False
             if scenario in ('reservation_release','cancel_approval','duplicate_approval','refresh'):
                 sheet = payroll['gt.gpr.sheet'].generate_sheet(scope,token+'initial')
@@ -124,7 +126,7 @@ class TestSettlementConcurrency(TransactionCase):
             active = env['gt.gpr.earning.allocation'].search([('company_id','=',company.id),('state','!=','released')])
             self.assertLessEqual(len(active.earning_entry_id),1)
             self.assertEqual(len(active),len(active.earning_entry_id)+len(active.adjustment_id))
-            if scenario == 'generate':
+            if scenario in ('generate','supplementary'):
                 self.assertEqual(sorted(r['status'] for r in results),['ok','rejected'])
                 self.assertEqual(len(active),1)
             elif scenario == 'cancel_approval':
@@ -150,6 +152,7 @@ class TestSettlementConcurrency(TransactionCase):
     def test_CC04_duplicate_approval(self): self.race('duplicate_approval')
     def test_CC05_adjustment_approval(self): self.race('adjustment')
     def test_CC06_negative_limit(self): self.race('negative_limit')
-    def test_CC07_duplicate_correction(self): self.race('duplicate_correction')
-    def test_CC08_dispute_resolution(self): self.race('dispute')
-    def test_CC09_refresh(self): self.race('refresh')
+    def test_CC07_refresh(self): self.race('refresh')
+    def test_CC08_supplementary(self): self.race('supplementary')
+    def test_CC09_dispute_resolution(self): self.race('dispute')
+    def test_concurrent_duplicate_correction(self): self.race('duplicate_correction')

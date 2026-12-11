@@ -1,9 +1,29 @@
 from odoo import Command
+from unittest.mock import patch
 from odoo.exceptions import AccessError, ValidationError
 from .financial_common import FinancialCase
 
 
 class TestSheetApproval(FinancialCase):
+    def test_CC10_failed_approval_is_atomic(self):
+        self.earning()
+        sheet = self.reviewed(self.generate())
+        with patch.object(type(sheet),'_transition',side_effect=RuntimeError('Injected approval failure')):
+            with self.assertRaises(RuntimeError):
+                sheet.action_approve()
+        sheet.invalidate_recordset()
+        self.assertEqual(sheet.state,'reviewed')
+        self.assertEqual(sheet.allocation_ids.state,'reserved')
+
+    def test_CC11_failed_cancellation_is_atomic(self):
+        self.earning()
+        sheet = self.generate()
+        with patch.object(type(sheet),'_transition',side_effect=RuntimeError('Injected cancellation failure')):
+            with self.assertRaises(RuntimeError):
+                sheet.action_cancel('Technical rollback test')
+        sheet.invalidate_recordset()
+        self.assertEqual(sheet.state,'draft')
+        self.assertEqual(sheet.allocation_ids.state,'reserved')
     def test_AP07_review_required(self):
         self.earning()
         sheet = self.generate().with_user(self.users['manager'])

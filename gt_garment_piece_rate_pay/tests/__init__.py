@@ -32,3 +32,4 @@ from . import test_late_earnings
 from . import test_financial_security
 from . import test_settlement_concurrency
 from . import test_financial_performance
+from . import test_financial_integration
