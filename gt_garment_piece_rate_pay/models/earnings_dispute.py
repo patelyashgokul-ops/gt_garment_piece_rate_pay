@@ -29,8 +29,8 @@ class EarningsDispute(models.Model):
     quality_review_id = fields.Many2one('gt.gpr.quality.review', check_company=True, ondelete='restrict')
     rework_id = fields.Many2one('gt.gpr.rework', check_company=True, ondelete='restrict')
     exception_id = fields.Many2one('gt.gpr.exception', check_company=True, ondelete='restrict')
-    reported_date = fields.Date(required=True, readonly=True)
-    reported_by = fields.Many2one('res.users', required=True, readonly=True, ondelete='restrict')
+    reported_date = fields.Date(required=True, readonly=True, default=lambda s: production_today(s))
+    reported_by = fields.Many2one('res.users', required=True, readonly=True, default=lambda s:s.env.user, ondelete='restrict')
     worker_statement = fields.Text(required=True)
     disputed_quantity = fields.Integer()
     disputed_amount = fields.Monetary()
@@ -40,7 +40,7 @@ class EarningsDispute(models.Model):
     investigation_notes = fields.Text()
     resolution_type = fields.Selection(RESOLUTIONS, readonly=True)
     resolution_notes = fields.Text(readonly=True)
-    adjustment_ids = fields.One2many('gt.gpr.adjustment', 'dispute_id')
+    adjustment_ids = fields.One2many('gt.gpr.adjustment', 'dispute_id', readonly=True)
     external_resolution_reference = fields.Char(readonly=True)
     resolved_by = fields.Many2one('res.users', readonly=True, ondelete='restrict')
     resolved_at = fields.Datetime(readonly=True)
@@ -53,7 +53,7 @@ class EarningsDispute(models.Model):
     def _inputs(self):
         return {'worker_id', 'dispute_type', 'earning_entry_id', 'sheet_id', 'sheet_line_id', 'work_entry_id',
             'quality_review_id', 'rework_id', 'exception_id', 'worker_statement', 'disputed_quantity', 'disputed_amount',
-            'description', 'evidence_attachment_ids'}
+            'description', 'evidence_attachment_ids', 'investigation_notes'}
 
     @api.model_create_multi
     @atomic

@@ -50,7 +50,7 @@ class EarningsAdjustment(models.Model):
     cancelled_by = fields.Many2one('res.users', readonly=True, ondelete='restrict')
     cancelled_at = fields.Datetime(readonly=True)
     cancellation_reason = fields.Text(readonly=True)
-    allocation_ids = fields.One2many('gt.gpr.earning.allocation', 'adjustment_id')
+    allocation_ids = fields.One2many('gt.gpr.earning.allocation', 'adjustment_id', readonly=True)
     allocation_status = fields.Selection([('available', 'Available'), ('reserved', 'Reserved'),
         ('included_in_approved_sheet', 'Included in Approved Sheet')], compute='_compute_availability', search='_search_availability')
     state = fields.Selection([(s, s.title()) for s in ('draft', 'submitted', 'approved', 'rejected', 'cancelled')], default='draft', required=True, readonly=True, index=True)

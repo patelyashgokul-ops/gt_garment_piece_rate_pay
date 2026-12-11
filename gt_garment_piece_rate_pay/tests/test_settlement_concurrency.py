@@ -9,11 +9,8 @@ import subprocess
 import sys
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
-from threading import Barrier
 from uuid import uuid4
-from psycopg2.errors import SerializationFailure
 from odoo import api, Command, SUPERUSER_ID
-from odoo.exceptions import UserError
 from odoo.tests import TransactionCase, new_test_user, tagged
 from odoo.tools import config
 from ..models.bundle import production_today
