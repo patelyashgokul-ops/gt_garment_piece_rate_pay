@@ -1,4 +1,12 @@
 <odoo noupdate="1">
+    <record id="seq_bundle" model="ir.sequence">
+        <field name="name">Garment Production Bundle</field><field name="code">gt.gpr.bundle</field>
+        <field name="prefix">GPR/B/</field><field name="padding">6</field><field name="company_id" eval="False"/>
+    </record>
+    <record id="seq_production" model="ir.sequence">
+        <field name="name">Garment Production Evidence</field><field name="code">gt.gpr.work.entry</field>
+        <field name="prefix">GPR/P/</field><field name="padding">6</field><field name="company_id" eval="False"/>
+    </record>
     <record id="seq_rate" model="ir.sequence">
         <field name="name">Garment Rate Agreement</field>
         <field name="code">gt.gpr.rate</field>

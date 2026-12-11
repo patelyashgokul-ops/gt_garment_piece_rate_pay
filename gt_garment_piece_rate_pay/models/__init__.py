@@ -5,3 +5,6 @@ from . import production_line
 from . import worker
 from . import style_operation
 from . import piece_rate
+from . import bundle
+from . import bundle_operation
+from . import work_entry
