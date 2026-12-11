@@ -42,3 +42,17 @@ class TestSheetImmutability(FinancialCase):
             sheet.line_ids.write({'standard_earnings':1})
         with self.assertRaises(AccessError):
             sheet.allocation_ids.write({'worker_id':self.another_worker().id})
+
+    def test_worker_filter_order_cannot_change_review_hash(self):
+        self.earning()
+        other = self.another_worker()
+        entry = self.submit(self.bundle(opened=True),10,worker=other).with_user(self.users['manager'])
+        self.review(entry,10)
+        sheet = self.generate(worker_ids=[other.id,self.worker.id])
+        sheet.action_submit(self.users['supervisor'].id)
+        before = sheet._snapshot()
+        other.employee_id.name = 'A renamed worker'
+        self.employee.name = 'Z renamed worker'
+        self.assertEqual(sheet._snapshot(),before)
+        sheet.review_ids.with_user(self.users['supervisor']).action_review('Historical identities verified')
+        sheet.with_user(self.users['manager']).action_approve()

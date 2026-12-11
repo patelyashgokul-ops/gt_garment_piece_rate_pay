@@ -207,7 +207,7 @@ class EarningsSheet(models.Model):
 
     def _scope(self):
         self.ensure_one()
-        return {k: self[k].ids if k in ('worker_ids', 'production_line_ids') else self[k].id if k in ('company_id', 'original_sheet_id') else str(self[k]) if k in ('date_start', 'date_end') else self[k]
+        return {k: sorted(self[k].ids) if k in ('worker_ids', 'production_line_ids') else self[k].id if k in ('company_id', 'original_sheet_id') else str(self[k]) if k in ('date_start', 'date_end') else self[k]
             for k in ('company_id', 'period_type', 'date_start', 'date_end', 'sheet_type', 'original_sheet_id',
                       'include_prior_unallocated', 'include_approved_adjustments', 'worker_ids', 'production_line_ids')}
 
@@ -261,7 +261,7 @@ class EarningsSheet(models.Model):
             grouped[allocation.worker_id.id].append(allocation.id)
         issues = self._exceptions(self._scope())
         for line in self.line_ids:
-            vals = self._summary(self.env['gt.gpr.earning.allocation'].browse(grouped[line.worker_id.id]))
+            vals = self._summary(self.env['gt.gpr.earning.allocation'].browse(grouped.get(line.worker_id.id, [])))
             vals['unresolved_exception_count'] = sum(e['worker'] == line.worker_id.id for e in issues)
             line._transition(vals)
         totals = self._summary(active)

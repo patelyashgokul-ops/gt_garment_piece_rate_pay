@@ -102,3 +102,16 @@ class TestEarningsSheet(FinancialCase):
         self.assertEqual(allocation.state, 'released')
         self.assertIn(allocation, sheet.allocation_ids)
         self.assertEqual(sheet.earning_entry_count, 1)
+
+    def test_refresh_worker_count_retains_released_history(self):
+        self.earning()
+        other = self.another_worker()
+        entry = self.submit(self.bundle(opened=True),100,worker=other).with_user(self.users['manager'])
+        self.review(entry,100)
+        sheet = self.generate()
+        removed = sheet.allocation_ids.filtered(lambda a:a.worker_id==other)
+        sheet.action_refresh(removed.ids,'Exclude this worker pending investigation')
+        self.assertEqual(sheet.worker_count,1)
+        self.assertEqual(sheet.total_earnings,250)
+        self.assertEqual(removed.state,'released')
+        self.assertEqual(len(sheet.line_ids),2)
