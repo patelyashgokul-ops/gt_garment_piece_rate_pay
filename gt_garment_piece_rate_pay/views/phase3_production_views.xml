@@ -20,11 +20,21 @@
           <field name="quality_review_count" readonly="1"/>
           <field name="rework_count" readonly="1"/>
           <button name="action_quality_review" type="object" string="Inspect Production" groups="gt_garment_piece_rate_pay.group_quality,gt_garment_piece_rate_pay.group_manager"/>
-          <button name="action_quality_records" type="object" string="Quality Reviews"/>
-          <button name="action_rework_records" type="object" string="Rework"/>
-          <button name="action_earning_records" type="object" string="Earnings Entries" groups="gt_garment_piece_rate_pay.group_payroll,gt_garment_piece_rate_pay.group_manager"/>
-          <button name="action_exception_records" type="object" string="Exceptions" groups="gt_garment_piece_rate_pay.group_payroll,gt_garment_piece_rate_pay.group_manager"/>
         </group>
+        <div class="oe_button_box" name="quality_button_box">
+          <button name="action_quality_records" type="object" string="Quality Reviews" icon="fa-list" class="oe_stat_button">
+            <field name="quality_review_count" widget="statinfo" string="Quality Reviews"/>
+          </button>
+          <button name="action_rework_records" type="object" string="Rework" icon="fa-list" class="oe_stat_button">
+            <field name="rework_count" widget="statinfo" string="Rework"/>
+          </button>
+          <button name="action_earning_records" type="object" string="Earnings Entries" icon="fa-list" class="oe_stat_button" groups="gt_garment_piece_rate_pay.group_payroll,gt_garment_piece_rate_pay.group_manager">
+            <field name="earning_entry_count" widget="statinfo" string="Earnings Entries"/>
+          </button>
+          <button name="action_exception_records" type="object" string="Exceptions" icon="fa-list" class="oe_stat_button" groups="gt_garment_piece_rate_pay.group_payroll,gt_garment_piece_rate_pay.group_manager">
+            <field name="exception_count" widget="statinfo" string="Exceptions"/>
+          </button>
+        </div>
         <group string="Financial Reconciliation" groups="gt_garment_piece_rate_pay.group_payroll,gt_garment_piece_rate_pay.group_manager">
           <field name="currency_id" readonly="1"/>
           <field name="credited_quantity" readonly="1"/>
@@ -49,6 +59,26 @@
           <field name="pending_operation_pieces" readonly="1"/>
           <field name="open_rework_operation_pieces" readonly="1"/>
         </group>
+        <div class="oe_button_box" name="quality_button_box">
+          <button name="action_quality_records" type="object" string="Quality Reviews" icon="fa-list" class="oe_stat_button">
+            <field name="quality_review_count" widget="statinfo" string="Quality Reviews"/>
+          </button>
+          <button name="action_rework_records" type="object" string="Rework" icon="fa-list" class="oe_stat_button">
+            <field name="rework_count" widget="statinfo" string="Rework"/>
+          </button>
+          <button name="action_earning_records" type="object" string="Earnings Entries" icon="fa-list" class="oe_stat_button" groups="gt_garment_piece_rate_pay.group_payroll,gt_garment_piece_rate_pay.group_manager"/>
+          <button name="action_exception_records" type="object" string="Exceptions" icon="fa-list" class="oe_stat_button" groups="gt_garment_piece_rate_pay.group_payroll,gt_garment_piece_rate_pay.group_manager"/>
+        </div>
+      </xpath>
+    </field>
+  </record>
+  <record id="view_p3_work_entry_search" model="ir.ui.view">
+    <field name="name">gt.gpr.work.entry.historical.search</field>
+    <field name="model">gt.gpr.work.entry</field>
+    <field name="inherit_id" ref="view_work_entry_search"/>
+    <field name="arch" type="xml">
+      <xpath expr="//search" position="inside">
+        <filter name="missing_historical_snapshot" string="Historical Rate Snapshot Required" groups="gt_garment_piece_rate_pay.group_payroll,gt_garment_piece_rate_pay.group_manager" domain="[('state','=','recorded'),('rate_snapshot_ids','=',False)]"/>
       </xpath>
     </field>
   </record>

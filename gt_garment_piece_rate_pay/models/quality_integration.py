@@ -26,6 +26,8 @@ class WorkEntryQuality(models.Model):
     earning_entry_ids = fields.One2many('gt.gpr.earning.entry', 'work_entry_id', groups=FINANCIAL)
     exception_ids = fields.One2many('gt.gpr.exception', 'work_entry_id', groups=FINANCIAL)
     credited_quantity = fields.Integer(compute='_compute_financial', groups=FINANCIAL)
+    earning_entry_count = fields.Integer(compute='_compute_financial', groups=FINANCIAL)
+    exception_count = fields.Integer(compute='_compute_financial', groups=FINANCIAL)
     uncredited_accepted_quantity = fields.Integer(compute='_compute_financial', groups=FINANCIAL)
     currency_id = fields.Many2one(related='company_id.currency_id', groups=FINANCIAL)
     calculated_earnings = fields.Monetary(compute='_compute_financial', groups=FINANCIAL)
@@ -58,10 +60,12 @@ class WorkEntryQuality(models.Model):
             rec.quality_review_count = len(rec.quality_review_ids)
             rec.rework_count = len(attempts)
 
-    @api.depends('earning_entry_ids.amount', 'earning_entry_ids.accepted_quantity', 'accepted_quantity', 'rate_snapshot_ids', 'state')
+    @api.depends('earning_entry_ids.amount', 'earning_entry_ids.accepted_quantity', 'accepted_quantity', 'rate_snapshot_ids', 'state', 'exception_ids')
     def _compute_financial(self):
         for rec in self:
             rec.credited_quantity = sum(rec.earning_entry_ids.mapped('accepted_quantity'))
+            rec.earning_entry_count = len(rec.earning_entry_ids)
+            rec.exception_count = len(rec.exception_ids)
             rec.uncredited_accepted_quantity = rec.accepted_quantity - rec.credited_quantity
             rec.calculated_earnings = sum(rec.earning_entry_ids.mapped('amount'))
             rec.earnings_state = 'void' if rec.state == 'void' else 'resolved' if rec.rate_snapshot_ids and not rec.uncredited_accepted_quantity else 'unresolved'
@@ -154,10 +158,34 @@ class BundleQuality(models.Model):
     rejected_operation_pieces = fields.Integer(compute='_compute_quality_totals')
     pending_operation_pieces = fields.Integer(compute='_compute_quality_totals')
     open_rework_operation_pieces = fields.Integer(compute='_compute_quality_totals')
+    quality_review_count = fields.Integer(compute='_compute_quality_totals')
+    rework_count = fields.Integer(compute='_compute_quality_totals')
 
-    @api.depends('work_entry_ids.accepted_quantity', 'work_entry_ids.rejected_quantity', 'work_entry_ids.pending_quality_quantity', 'work_entry_ids.open_rework_quantity')
+    @api.depends('work_entry_ids.accepted_quantity', 'work_entry_ids.rejected_quantity', 'work_entry_ids.pending_quality_quantity', 'work_entry_ids.open_rework_quantity', 'work_entry_ids.quality_review_ids', 'work_entry_ids.rework_ids')
     def _compute_quality_totals(self):
         for rec in self:
             entries = rec.work_entry_ids.filtered(lambda e: e.state == 'recorded')
+            rec.quality_review_count = len(entries.quality_review_ids)
+            rec.rework_count = len(entries.rework_ids)
             for field, source in (('accepted_operation_pieces', 'accepted_quantity'), ('rejected_operation_pieces', 'rejected_quantity'), ('pending_operation_pieces', 'pending_quality_quantity'), ('open_rework_operation_pieces', 'open_rework_quantity')):
                 rec[field] = sum(entries.mapped(source))
+
+    def _quality_action(self, target):
+        self.ensure_one()
+        self.check_access('read')
+        models_by_target = {'quality': 'gt.gpr.quality.review', 'rework': 'gt.gpr.rework', 'earnings': 'gt.gpr.earning.entry', 'exceptions': 'gt.gpr.exception'}
+        model = models_by_target[target]
+        self.env[model].check_access('read')
+        return {'type': 'ir.actions.act_window', 'res_model': model, 'view_mode': 'list,form', 'domain': [('bundle_id', '=', self.id)]}
+
+    def action_quality_records(self):
+        return self._quality_action('quality')
+
+    def action_rework_records(self):
+        return self._quality_action('rework')
+
+    def action_earning_records(self):
+        return self._quality_action('earnings')
+
+    def action_exception_records(self):
+        return self._quality_action('exceptions')

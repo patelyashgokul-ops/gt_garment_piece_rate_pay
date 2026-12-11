@@ -116,6 +116,9 @@ class TestQualitySecurity(QualityCase):
         arch=q.get_view(view_type='form')['arch']
         self.assertNotIn('calculated_earnings',arch)
         self.assertIn('pending_quality_quantity',arch)
+        bundle_arch=self.as_role('gt.gpr.bundle','quality').get_view(view_type='form')['arch']
+        self.assertIn('quality_review_count',bundle_arch)
+        self.assertNotIn('action_earning_records',bundle_arch)
 
     def test_wizard_authoritative_result(self):
         e=self.production()
