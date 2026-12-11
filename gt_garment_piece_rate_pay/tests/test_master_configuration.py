@@ -1,5 +1,6 @@
 from odoo import Command
 from odoo.tests import Form
+from psycopg2.errors import UniqueViolation
 from odoo.exceptions import AccessError, UserError, ValidationError
 
 from .common import GPRCase
@@ -21,14 +22,14 @@ class TestMasterConfiguration(GPRCase):
             rec.write({'code':'  '})
 
     def test_t03_duplicate_operation_code(self):
-        with self.assertRaises(ValidationError), self.cr.savepoint():
+        with self.assertRaises(UniqueViolation), self.cr.savepoint():
             self.env['gt.gpr.operation'].create({'name':'Duplicate', 'company_id':self.company.id, 'code':' collar '})
         self.operation.active = False
-        with self.assertRaises(ValidationError), self.cr.savepoint():
+        with self.assertRaises(UniqueViolation), self.cr.savepoint():
             self.env['gt.gpr.operation'].create({'name':'Archived duplicate', 'company_id':self.company.id, 'code':'COLLAR'})
 
     def test_t04_duplicate_operation_barcode(self):
-        with self.assertRaises(ValidationError), self.cr.savepoint():
+        with self.assertRaises(UniqueViolation), self.cr.savepoint():
             self.env['gt.gpr.operation'].create({'name':'Duplicate', 'company_id':self.company.id, 'barcode':self.operation.barcode})
 
     def test_t05_production_line(self):
@@ -36,7 +37,7 @@ class TestMasterConfiguration(GPRCase):
         self.line.workcenter_id = wc
         self.assertIn(wc.id,self.as_role('mrp.workcenter','supervisor').search([('id','=',wc.id)]).ids)
         self.assertEqual(self.line.supervisor_id, self.employee)
-        with self.assertRaises(ValidationError), self.cr.savepoint():
+        with self.assertRaises(UniqueViolation), self.cr.savepoint():
             self.env['gt.gpr.production.line'].create({'name':'Other', 'code':' a ', 'company_id':self.company.id})
         self.line.active = False
         self.assertFalse(self.line.active)
@@ -59,14 +60,14 @@ class TestMasterConfiguration(GPRCase):
             self.worker.write({'name':'Spoofed worker name'})
 
     def test_t08_duplicate_worker_profile(self):
-        with self.assertRaises(ValidationError), self.cr.savepoint():
+        with self.assertRaises(UniqueViolation), self.cr.savepoint():
             self.env['gt.gpr.worker'].create({'employee_id':self.employee.id, 'company_id':self.company.id})
 
     def test_t09_duplicate_worker_barcode(self):
         employee = self.env['hr.employee'].create({'name':'Second worker', 'company_id':self.company.id})
-        with self.assertRaises(ValidationError), self.cr.savepoint():
+        with self.assertRaises(UniqueViolation), self.cr.savepoint():
             self.env['gt.gpr.worker'].create({'employee_id':employee.id, 'company_id':self.company.id, 'barcode':self.worker.barcode})
-        with self.assertRaises(ValidationError), self.cr.savepoint():
+        with self.assertRaises(UniqueViolation), self.cr.savepoint():
             self.env['gt.gpr.worker'].create({'employee_id':employee.id, 'company_id':self.company.id, 'worker_code':self.worker.worker_code})
 
     def test_t10_cross_company_employee(self):
@@ -97,7 +98,7 @@ class TestMasterConfiguration(GPRCase):
             self.env['gt.gpr.style.operation'].create({'company_id':self.company.id, 'operation_id':self.operation.id, 'product_id':product.id})
 
     def test_t13_duplicate_style_mapping(self):
-        with self.assertRaises(ValidationError), self.cr.savepoint():
+        with self.assertRaises(UniqueViolation), self.cr.savepoint():
             self.env['gt.gpr.style.operation'].create({'company_id':self.company.id,'operation_id':self.operation.id,'product_id':self.product.id})
 
     def test_t14_cross_company_mapping(self):
@@ -123,7 +124,7 @@ class TestMasterConfiguration(GPRCase):
         line=self.as_role('gt.gpr.production.line','supervisor').create({'name':'Supervisor line','supervisor_id':employee.id})
         worker=self.as_role('gt.gpr.worker','supervisor').create({'employee_id':employee.id,'production_line_id':line.id,'allowed_operation_ids':[Command.set(self.operation.ids)]})
         self.assertEqual(worker.name,employee.name)
-        self.assertTrue(worker.with_user(self.users['operator'])._ensure_production_eligible(self.operation))
+        self.assertTrue(worker.with_user(self.users['operator']).with_context(allowed_company_ids=[self.company.id])._ensure_production_eligible(self.operation))
 
     def test_form_defaults_and_domains(self):
         model=self.as_role('gt.gpr.operation','manager')

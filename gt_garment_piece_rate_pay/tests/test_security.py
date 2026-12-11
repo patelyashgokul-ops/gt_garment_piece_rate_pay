@@ -34,7 +34,7 @@ class TestSecurity(GPRCase):
 
     def test_t47_restricted_export(self):
         self._assert_rate_denied('quality')
-        worker=self.worker.with_user(self.users['operator'])
+        worker=self.worker.with_user(self.users['operator']).with_context(allowed_company_ids=[self.company.id])
         self.assertEqual(worker.read(['name','barcode'])[0]['name'],self.employee.name)
         for name in ('employee_id','notes'):
             with self.assertRaises(AccessError):
@@ -45,7 +45,7 @@ class TestSecurity(GPRCase):
         for role,user in self.users.items():
             self.assertFalse(user.has_group('hr.group_hr_user'))
             with self.assertRaises(AccessError):
-                self.employee.with_user(user).read(['private_street'])
+                self.employee.with_user(user).with_context(allowed_company_ids=[self.company.id]).read(['private_street'])
 
     def test_t49_xml_view_contracts(self):
         module='gt_garment_piece_rate_pay'
@@ -82,7 +82,7 @@ class TestSecurity(GPRCase):
             for key in ('operation','production_line','style_operation','worker'):
                 self.assertIn(self.env.ref(f'{module}.menu_{key}').id,menus)
             self.assertEqual(self.env.ref(f'{module}.menu_piece_rate').id in menus,role in ('payroll','manager'))
-            operation=self.operation.with_user(user)
+            operation=self.operation.with_user(user).with_context(allowed_company_ids=[self.company.id])
             if role in ('manager','supervisor'):
                 operation.write({'description':f'Edited by {role}'})
             else:

@@ -30,7 +30,7 @@ class TestMultiCompany(GPRCase):
         with self.assertRaises(AccessError):
             model.create({'name':'Forbidden','company_id':self.other_company.id})
         with self.assertRaises(ValidationError):
-            self.operation.with_user(self.users['manager']).write({'company_id':self.other_company.id})
+            self.operation.with_user(self.users['manager']).with_context(allowed_company_ids=[self.company.id]).write({'company_id':self.other_company.id})
         with self.assertRaises(AccessError):
             model.with_context(allowed_company_ids=[self.other_company.id]).create({'name':'Forged context'})
         foreign=self.other_operation.with_user(self.users['manager']).with_context(allowed_company_ids=[self.company.id])

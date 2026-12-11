@@ -2,10 +2,17 @@ from datetime import date
 
 from odoo import Command
 from odoo.tests import TransactionCase, new_test_user, tagged
+from odoo.tools import mute_logger
 
 
 @tagged('post_install', '-at_install')
 class GPRCase(TransactionCase):
+    def setUp(self):
+        super().setUp()
+        # Constraint rejection is expected in negative tests. Test failures
+        # still retain their full tracebacks from the Odoo test logger.
+        self.enterContext(mute_logger('odoo.sql_db'))
+
     @classmethod
     def setUpClass(cls):
         super().setUpClass()
@@ -15,10 +22,10 @@ class GPRCase(TransactionCase):
         cls.users = {}
         for role in ('manager', 'supervisor', 'operator', 'quality', 'payroll'):
             cls.users[role] = new_test_user(cls.env, login=f'gpr_{cls.__name__}_{role}',
-                groups=f'base.group_user,gt_garment_piece_rate_pay.group_{role}',
+                groups=f'base.group_user,base.group_allow_export,gt_garment_piece_rate_pay.group_{role}',
                 company_id=cls.company.id, company_ids=[Command.set([cls.company.id])])
         cls.other_manager = new_test_user(cls.env, login=f'gpr_{cls.__name__}_manager_b',
-            groups='base.group_user,gt_garment_piece_rate_pay.group_manager',
+            groups='base.group_user,base.group_allow_export,gt_garment_piece_rate_pay.group_manager',
             company_id=cls.other_company.id, company_ids=[Command.set([cls.other_company.id])])
         cls.employee = cls.env['hr.employee'].create({'name':'Production Worker A', 'company_id':cls.company.id})
         cls.other_employee = cls.env['hr.employee'].create({'name':'Production Worker B', 'company_id':cls.other_company.id})

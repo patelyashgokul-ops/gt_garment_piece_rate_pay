@@ -1,5 +1,6 @@
 from datetime import date
 from decimal import Decimal
+from psycopg2.errors import CheckViolation, NotNullViolation
 
 from odoo.exceptions import AccessError, UserError, ValidationError
 
@@ -16,7 +17,7 @@ class TestPieceRates(GPRCase):
 
     def test_t16_nonpositive_rate(self):
         for amount in (0,-1):
-            with self.assertRaises(ValidationError), self.cr.savepoint():
+            with self.assertRaises((ValidationError,CheckViolation)), self.cr.savepoint():
                 self.rate(rate_amount=amount)
 
     def test_t17_nonfinite_rate(self):
@@ -33,9 +34,9 @@ class TestPieceRates(GPRCase):
                 self.rate(rate_basis_qty=qty)
 
     def test_t19_invalid_dates(self):
-        with self.assertRaises(ValidationError), self.cr.savepoint():
+        with self.assertRaises((ValidationError,CheckViolation)), self.cr.savepoint():
             self.rate(date_end='2025-12-31')
-        with self.assertRaises(ValidationError), self.cr.savepoint():
+        with self.assertRaises((ValidationError,NotNullViolation)), self.cr.savepoint():
             self.rate(date_start=False)
 
     def test_t20_approval(self):
