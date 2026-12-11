@@ -1,0 +1,21 @@
+{
+    'name': 'Garment Piece-Rate Pay',
+    'summary': 'Garment operations, workers and historically agreed piece rates',
+    'author': 'Golok Technology',
+    'version': '20.0.1.0.0',
+    'category': 'Manufacturing',
+    'license': 'OPL-1',
+    'price': 179,
+    'currency': 'USD',
+    'depends': ['base', 'mail', 'web', 'hr', 'mrp'],
+    'demo_url': 'mailto:patelyash.gokul@gmail.com?subject=Schedule%20Demo%20-%20Garment%20Piece-Rate%20Pay',
+    'data': [
+        'security/security.xml', 'security/ir.model.access.csv',
+        'data/sequences.xml',
+        'views/operation_views.xml', 'views/production_line_views.xml',
+        'views/style_operation_views.xml', 'views/worker_views.xml',
+        'views/piece_rate_views.xml', 'views/menu_views.xml',
+    ],
+    'application': True,
+    'installable': True,
+}

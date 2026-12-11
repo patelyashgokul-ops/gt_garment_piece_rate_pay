@@ -1,0 +1,23 @@
+from odoo import api, fields, models, _
+from odoo.exceptions import ValidationError
+
+
+class Operation(models.Model):
+    _name = 'gt.gpr.operation'
+    _inherit = 'gt.gpr.master.mixin'
+    _description = 'Garment Operation'
+    _order = 'sequence, code, id'
+
+    name = fields.Char(required=True)
+    code = fields.Char(required=True, copy=False, index=True)
+    barcode = fields.Char(required=True, copy=False, index=True, help='Operation identifier only; never an authentication credential.')
+    sequence = fields.Integer(default=10)
+    description = fields.Text()
+    operation_type = fields.Selection([(x, x.title()) for x in ('cutting', 'stitching', 'finishing', 'ironing', 'packing', 'other')], required=True, default='stitching')
+    _code_unique = models.Constraint('UNIQUE(company_id, code)', 'Operation code must be unique in its company, including archived records.')
+    _barcode_unique = models.Constraint('UNIQUE(company_id, barcode)', 'Operation barcode must be unique in its company, including archived records.')
+
+    @api.constrains('name')
+    def _check_name(self):
+        if any(not r.name or not r.name.strip() for r in self):
+            raise ValidationError(_('Enter an operation name.'))
