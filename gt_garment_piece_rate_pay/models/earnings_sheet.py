@@ -213,11 +213,13 @@ class EarningsSheet(models.Model):
 
     def _reserve(self, earnings, adjustments):
         lines = {line.worker_id.id: line for line in self.line_ids}
-        for worker in (earnings.worker_id | adjustments.worker_id).sorted('id'):
-            if worker.id not in lines:
-                lines[worker.id] = self.env['gt.gpr.sheet.line']._generate(dict(sheet_id=self.id,
+        missing = (earnings.worker_id | adjustments.worker_id).sorted('id').filtered(lambda w:w.id not in lines)
+        if missing:
+            generated = self.env['gt.gpr.sheet.line']._generate([dict(sheet_id=self.id,
                     company_id=self.company_id.id, currency_id=self.currency_id.id, worker_id=worker.id,
-                    employee_id=worker.employee_id.id, worker_name_snapshot=worker.name, worker_code_snapshot=worker.worker_code))
+                    employee_id=worker.employee_id.id, worker_name_snapshot=worker.name, worker_code_snapshot=worker.worker_code)
+                for worker in missing])
+            lines.update({line.worker_id.id:line for line in generated})
         payloads = []
         for sources, kind in ((earnings, 'standard_earning'), (adjustments, 'financial_adjustment')):
             for source in sources:
@@ -254,12 +256,12 @@ class EarningsSheet(models.Model):
 
     def _recalculate(self):
         active = self.allocation_ids.filtered(lambda a: a.state != 'released')
-        grouped = defaultdict(lambda: self.env['gt.gpr.earning.allocation'])
+        grouped = defaultdict(list)
         for allocation in active:
-            grouped[allocation.worker_id.id] |= allocation
+            grouped[allocation.worker_id.id].append(allocation.id)
         issues = self._exceptions(self._scope())
         for line in self.line_ids:
-            vals = self._summary(grouped[line.worker_id.id])
+            vals = self._summary(self.env['gt.gpr.earning.allocation'].browse(grouped[line.worker_id.id]))
             vals['unresolved_exception_count'] = sum(e['worker'] == line.worker_id.id for e in issues)
             line._transition(vals)
         totals = self._summary(active)
@@ -282,7 +284,9 @@ class EarningsSheet(models.Model):
             ('earning_entry_id', 'in', active.earning_entry_id.ids), ('work_entry_id', 'in', active.earning_entry_id.work_entry_id.ids)])
         if contested:
             raise ValidationError(_('Remove directly disputed sources or resolve their investigation before submitting or approving.'))
+        by_line = defaultdict(list)
         for a in active:
+            by_line[a.sheet_line_id.id].append(a.id)
             source = a.earning_entry_id or a.adjustment_id
             day = source.earning_date if a.earning_entry_id else source.adjustment_earning_date
             if (not source.exists() or source.company_id != self.company_id or source.currency_id != self.currency_id
@@ -305,7 +309,7 @@ class EarningsSheet(models.Model):
             elif source.state != 'approved':
                 raise ValidationError(_('Adjustment approval is no longer valid.'))
         for line in self.line_ids:
-            expected = self._summary(active.filtered(lambda a: a.sheet_line_id == line))
+            expected = self._summary(self.env['gt.gpr.earning.allocation'].browse(by_line[line.id]))
             if any(amount(line[k]) != amount(v) for k, v in expected.items()):
                 raise ValidationError(_('Worker totals do not reconcile.'))
             if line.total_earnings < 0:
@@ -316,6 +320,7 @@ class EarningsSheet(models.Model):
 
     def _snapshot(self):
         active = self.allocation_ids.filtered(lambda a: a.state != 'released').sorted('id')
+        summary_keys = tuple(self._summary(active))
         return dict(company=self.company_id.id, currency=self.currency_id.id, scope=self._scope(), revision=self.revision_number,
             sources=[dict(id=a.id, worker=a.worker_id.id, line=a.sheet_line_id.id, earning=a.earning_entry_id.id,
                 adjustment=a.adjustment_id.id, work_date=a.work_date_snapshot, acceptance=a.acceptance_date_snapshot,
@@ -328,7 +333,7 @@ class EarningsSheet(models.Model):
                     if a.earning_entry_id else dict(approved_by=a.adjustment_id.approved_by.id,
                         approved_at=str(a.adjustment_id.approved_at),case=a.adjustment_id.correction_case_reference)) for a in active],
             workers=[dict(id=l.worker_id.id, employee=l.employee_id.id, name=l.worker_name_snapshot, code=l.worker_code_snapshot,
-                **{k: amount(l[k]) for k in self._summary(active).keys()}) for l in self.line_ids.sorted('worker_id')],
+                **{k: amount(l[k]) for k in summary_keys}) for l in self.line_ids.sorted('worker_id')],
             total=amount(self.total_earnings), exceptions=self.exception_snapshot)
 
     @atomic

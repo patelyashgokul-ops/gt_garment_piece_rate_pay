@@ -5,12 +5,15 @@ confirmed acceptance per ledger source and reconciled bundle/worker quantities.
 No fixture timing is presented as public production recording throughput.
 """
 import json
+import logging
 from pathlib import Path
 from time import perf_counter
 from uuid import uuid4
 from odoo import Command, fields, models
 from odoo.tests import tagged
 from .financial_common import FinancialCase
+
+_logger = logging.getLogger(__name__)
 
 
 def stored_values(record):
@@ -27,6 +30,7 @@ class TestFinancialPerformance(FinancialCase):
         employees = self.env['hr.employee'].create([dict(name=f'Financial volume worker {i}',company_id=self.company.id) for i in range(299)])
         workers = self.worker | self.env['gt.gpr.worker'].create([dict(employee_id=e.id,company_id=self.company.id,
             production_line_id=self.line.id,allowed_operation_ids=[Command.set(self.operation.ids)]) for e in employees])
+        _logger.info('Phase 4 volume fixture: 300 workers ready')
         bundle = self.bundle(opened=True,quantity=25000)
         template = self.submit(bundle,84).with_user(self.users['manager'])
         base = stored_values(template)
@@ -50,6 +54,7 @@ class TestFinancialPerformance(FinancialCase):
                     accepted_quantity=1,rejected_quantity=0,reviewed_by=self.users['quality'].id,reviewed_at=now,
                     confirmed_by=self.users['quality'].id,confirmed_at=now,request_token=uuid4().hex,state='confirmed'))
         reviews = self.env['gt.gpr.quality.review'].with_context(tracking_disable=True,mail_create_nolog=True,mail_create_nosubscribe=True)._generate(quality_values)
+        _logger.info('Phase 4 volume fixture: 25000 confirmed quality sources ready')
         earning_values = []
         sequences = {}
         for review in reviews:
@@ -64,6 +69,7 @@ class TestFinancialPerformance(FinancialCase):
                 rate_amount_snapshot=2.5,rate_basis_qty_snapshot=1,unrounded_amount=2.5,rounding_adjustment=0,amount=2.5,
                 created_at=now,created_by=self.users['quality'].id,state='available'))
         earnings = self.env['gt.gpr.earning.entry']._generate(earning_values)
+        _logger.info('Phase 4 volume fixture: 25000 immutable earnings ready')
         first_by_worker = {}
         for earning in earnings:
             first_by_worker.setdefault(earning.worker_id.id, earning)
@@ -77,10 +83,12 @@ class TestFinancialPerformance(FinancialCase):
                 submitted_by=self.users['payroll'].id,reviewed_by=self.users['manager'].id,reviewed_at=now,
                 approved_by=self.users['manager'].id,approved_at=now,adjustment_earning_date=today,state='approved'))
         self.env['gt.gpr.adjustment']._generate(adjustment_values)
+        _logger.info('Phase 4 volume fixture: 1000 approved adjustments ready')
         for i,w in enumerate(workers[:100]):
             sheet = self.generate(worker_ids=w.ids,include_approved_adjustments=False)
             if i % 2 == 0:
                 self.approve(sheet)
+        _logger.info('Phase 4 volume fixture: 100 historical sheets ready')
         for e in entries[:20]:
             self.env['gt.gpr.exception']._raise_condition(e,'quality_decision_dispute','Synthetic operational follow-up; preserve original confirmed evidence')
         self.env.flush_all()
@@ -96,6 +104,7 @@ class TestFinancialPerformance(FinancialCase):
             t = perf_counter()
             result = operation()
             observed[name] = round(perf_counter()-t,6)
+            _logger.info('Phase 4 measured %s: %.6f seconds',name,observed[name])
             return result
 
         service = self.as_role('gt.gpr.sheet','payroll')
