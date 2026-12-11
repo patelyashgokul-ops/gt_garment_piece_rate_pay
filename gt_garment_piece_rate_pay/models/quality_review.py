@@ -27,7 +27,7 @@ class RejectionReason(models.Model):
 
 class QualityReview(models.Model):
     _name = 'gt.gpr.quality.review'
-    _inherit = ['gt.gpr.immutable.evidence']
+    _inherit = ['gt.gpr.immutable.evidence', 'mail.thread']
     _description = 'Production Quality Decision'
     _check_company_auto = True
     _order = 'id'
@@ -145,3 +145,20 @@ class QualityReview(models.Model):
         if any(r.state != 'draft' for r in self):
             raise ValidationError(_('Only draft inspections may be cancelled.'))
         return self._transition({'state': 'cancelled'})
+
+    def action_report_dispute(self, notes):
+        self.ensure_one()
+        require_role(self.env, ('quality', 'manager'))
+        self.check_access('read')
+        source_entry(self.env, self.work_entry_id.id)
+        if self.state != 'confirmed' or not isinstance(notes, str) or not notes.strip():
+            raise ValidationError(_('A dispute requires a confirmed decision and documented evidence.'))
+        result = self.env['gt.gpr.exception']._raise_condition(self.work_entry_id, 'quality_decision_dispute', notes.strip(), review=self)
+        return result.with_env(self.env)
+
+    def action_dispute_wizard(self):
+        self.ensure_one()
+        require_role(self.env, ('quality', 'manager'))
+        self.check_access('read')
+        return {'type': 'ir.actions.act_window', 'res_model': 'gt.gpr.exception.resolution.wizard', 'view_mode': 'form', 'target': 'new',
+                'context': {'default_quality_review_id': self.id, 'default_company_id': self.company_id.id}}

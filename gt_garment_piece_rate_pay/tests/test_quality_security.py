@@ -37,15 +37,15 @@ class TestQualitySecurity(QualityCase):
     def test_SEC15_attachment_security(self):
         e=self.production();q=self.review(e,100)
         attachments=self.as_role('ir.attachment','quality')
-        vals=dict(name='Defect evidence.txt',datas=base64.b64encode(b'Private inspection evidence'),res_model=q._name,res_id=q.id)
+        vals=dict(name='Defect evidence.txt',raw=b'Private inspection evidence',res_model=q._name,res_id=q.id)
         a=attachments.create(vals)
         self.assertFalse(a.public);self.assertEqual(a.company_id,self.company)
-        for values in ({'public':True},{'res_id':0},{'access_token':'public-token'},{'datas':base64.b64encode(b'replaced')}):
+        for values in ({'public':True},{'res_id':0},{'access_token':'public-token'},{'raw':b'replaced'}):
             with self.assertRaises(AccessError):a.write(values)
         with self.assertRaises(AccessError):attachments.create(dict(vals,public=True))
-        with self.assertRaises(AccessError):a.with_user(self.other_manager).with_context(allowed_company_ids=self.other_company.ids).read(['datas'])
+        with self.assertRaises(AccessError):a.with_user(self.other_manager).with_context(allowed_company_ids=self.other_company.ids).read(['raw'])
         financial=self.as_role('ir.attachment','manager').create(dict(vals,res_model='gt.gpr.earning.entry',res_id=self.ledger(e).id))
-        with self.assertRaises(AccessError):financial.with_user(self.users['quality']).read(['datas'])
+        with self.assertRaises(AccessError):financial.with_user(self.users['quality']).read(['raw'])
 
     def test_SEC17_context_bypass(self):
         e=self.production()

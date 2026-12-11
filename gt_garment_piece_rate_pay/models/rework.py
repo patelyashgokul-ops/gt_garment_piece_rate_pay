@@ -7,7 +7,7 @@ from .quality_common import quantity, source_entry, source_values, business_date
 
 class Rework(models.Model):
     _name = 'gt.gpr.rework'
-    _inherit = 'gt.gpr.immutable.evidence'
+    _inherit = ['gt.gpr.immutable.evidence', 'mail.thread']
     _description = 'Rejected Piece Recovery Attempt'
     _check_company_auto = True
     _order = 'id'

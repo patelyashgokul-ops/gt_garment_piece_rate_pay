@@ -8,7 +8,8 @@ class ExceptionResolutionWizard(models.TransientModel):
     _check_company_auto = True
 
     company_id = fields.Many2one('res.company', required=True, default=lambda self: self.env.company)
-    exception_id = fields.Many2one('gt.gpr.exception', required=True, check_company=True)
+    exception_id = fields.Many2one('gt.gpr.exception', check_company=True)
+    quality_review_id = fields.Many2one('gt.gpr.quality.review', check_company=True)
     resolution_notes = fields.Text(required=True)
     resolution_reference = fields.Char()
 
@@ -17,7 +18,11 @@ class ExceptionResolutionWizard(models.TransientModel):
         self.check_access('read')
         if self.create_uid != self.env.user:
             raise AccessError(_('Only the wizard owner may submit this resolution.'))
-        self.exception_id.action_resolve(self.resolution_notes, self.resolution_reference or '')
+        if self.quality_review_id and not self.exception_id:
+            self.quality_review_id.action_report_dispute(self.resolution_notes)
+        else:
+            self.exception_id.ensure_one()
+            self.exception_id.action_resolve(self.resolution_notes, self.resolution_reference or '')
         return {'type': 'ir.actions.act_window_close'}
 
 
