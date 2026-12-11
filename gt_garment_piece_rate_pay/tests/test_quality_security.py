@@ -47,6 +47,23 @@ class TestQualitySecurity(QualityCase):
         financial=self.as_role('ir.attachment','manager').create(dict(vals,res_model='gt.gpr.earning.entry',res_id=self.ledger(e).id))
         with self.assertRaises(AccessError):financial.with_user(self.users['quality']).read(['raw'])
 
+    def test_attachment_context_defaults_cannot_publish_or_forge_source(self):
+        e=self.production();q=self.review(e,100)
+        attachments=self.as_role('ir.attachment','quality')
+        values=dict(name='Private context evidence.txt',raw=b'Private evidence',res_model=q._name,res_id=q.id)
+        for context in ({'default_public':True},{'default_access_token':'forged-public-token'}):
+            with self.assertRaises(AccessError):attachments.with_context(**context).create(values)
+        with self.assertRaises(AccessError):attachments.with_context(default_res_model='gt.gpr.earning.entry',default_res_id=self.ledger(e).id,default_public=True).create(dict(name='Forged financial source',raw=b'Forbidden'))
+
+    def test_chatter_attachments_remain_on_authorized_source(self):
+        e=self.production();q=self.review(e,100)
+        message=q.with_context(mail_notify_force_send=False).message_post(body='Private inspection evidence',attachments=[('inspection.txt',b'Original evidence')],subtype_xmlid='mail.mt_note')
+        attachment=message.attachment_ids
+        self.assertEqual(attachment.res_model,q._name);self.assertEqual(attachment.res_id,q.id)
+        self.assertFalse(attachment.public);self.assertEqual(attachment.company_id,self.company)
+        financial=self.as_role('ir.attachment','manager').create(dict(name='Confidential ledger evidence',raw=b'Financial secret',res_model='gt.gpr.earning.entry',res_id=self.ledger(e).id))
+        with self.assertRaises(AccessError):q.with_context(mail_notify_force_send=False).message_post(body='Forbidden financial link',attachment_ids=financial.ids,subtype_xmlid='mail.mt_note')
+
     def test_SEC17_context_bypass(self):
         e=self.production()
         for model in ('gt.gpr.earning.entry','gt.gpr.rate.snapshot','gt.gpr.exception'):

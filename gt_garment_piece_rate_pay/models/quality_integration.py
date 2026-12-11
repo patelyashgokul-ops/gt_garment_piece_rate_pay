@@ -3,6 +3,7 @@ from odoo.exceptions import AccessError, ValidationError
 from .bundle import require_role, production_today
 from .quality_common import FINANCIAL, source_entry
 from .exception import RATE_ISSUES
+from .earning_entry import HistoricalMonetary
 
 
 class WorkEntryQuality(models.Model):
@@ -30,7 +31,7 @@ class WorkEntryQuality(models.Model):
     exception_count = fields.Integer(compute='_compute_financial', groups=FINANCIAL)
     uncredited_accepted_quantity = fields.Integer(compute='_compute_financial', groups=FINANCIAL)
     currency_id = fields.Many2one(related='company_id.currency_id', groups=FINANCIAL)
-    calculated_earnings = fields.Monetary(compute='_compute_financial', groups=FINANCIAL)
+    calculated_earnings = HistoricalMonetary(compute='_compute_financial', groups=FINANCIAL)
     earnings_state = fields.Selection([('unresolved', 'Unresolved'), ('resolved', 'Resolved'), ('void', 'Void')], compute='_compute_financial', groups=FINANCIAL)
 
     @api.depends('state', 'completed_quantity', 'quality_review_ids.state', 'quality_review_ids.accepted_quantity',
