@@ -21,6 +21,9 @@ class TestEarningsRounding(QualityCase):
         self.assertEqual(ledger[0].amount,0)
         self.assertEqual(ledger.mapped('event_sequence'),list(range(1,8)))
         self.assertAlmostEqual(sum(ledger.mapped('unrounded_amount')),.333333,places=6)
+        single=self.production(qty=100,rate=False)
+        self.review(single,100)
+        self.assertAlmostEqual(sum(ledger.mapped('amount')),self.ledger(single).amount)
 
     def test_E28_E30_historical_rounding(self):
         self.company.currency_id.rounding=.05

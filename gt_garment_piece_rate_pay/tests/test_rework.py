@@ -29,6 +29,8 @@ class TestRework(QualityCase):
         self.assertEqual(e.bundle_operation_id.completed_quantity,100)
         self.assertEqual(sum(self.ledger(e).mapped('accepted_quantity')),100)
         self.assertEqual(self.ledger(e).worker_id,self.worker)
+        recovery_sources=self.ledger(e).filtered(lambda item:item.source_type=='rework_recovery').source_rework_id
+        self.assertEqual(set(recovery_sources.ids),{r.id,r3.id})
         self.invariant(e)
         with self.assertRaises(ValidationError):self.assignment(q,1)
 

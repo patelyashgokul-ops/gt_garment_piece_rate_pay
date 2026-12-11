@@ -99,6 +99,9 @@ class TestQualitySecurity(QualityCase):
             with self.assertRaises(ValidationError):self.as_role(model,role).create(values)
 
     def test_backend_view_contracts(self):
+        metadata=self.as_role('gt.gpr.earning.entry','payroll').fields_get(['amount','currency_id'])
+        self.assertEqual(metadata['amount']['type'],'monetary')
+        self.assertEqual(metadata['amount']['currency_field'],'currency_id')
         models=('gt.gpr.quality.review','gt.gpr.rework','gt.gpr.earning.entry','gt.gpr.exception')
         for model in models:
             role='quality' if model in models[:2] else 'payroll'
