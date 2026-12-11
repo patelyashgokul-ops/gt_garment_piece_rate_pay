@@ -72,13 +72,13 @@ class TestSecurity(GPRCase):
         for name in ('rate_amount','date_start','date_end','operation_id','rate_basis_qty'):
             self.assertEqual(arch.xpath(f'//field[@name="{name}"]')[0].get('readonly'),"state != 'draft'")
         self.assertTrue(arch.xpath('//chatter'))
-        self.assertEqual(self.env['gt.gpr.rate']._fields['rate_amount'].digits,(20,6))
+        self.assertEqual(self.env['gt.gpr.rate'].fields_get(['rate_amount'])['rate_amount']['digits'],(20,6))
         self.assertEqual(self.env['gt.gpr.rate']._fields['currency_id'].comodel_name,'res.currency')
 
     def test_t50_menus_access(self):
         module='gt_garment_piece_rate_pay'
         for role,user in self.users.items():
-            menus=self.env['ir.ui.menu'].with_user(user)._visible_menu_ids()
+            menus=self.env['ir.ui.menu'].with_user(user).with_context(allowed_company_ids=[self.company.id])._visible_menu_ids()
             for key in ('operation','production_line','style_operation','worker'):
                 self.assertIn(self.env.ref(f'{module}.menu_{key}').id,menus)
             self.assertEqual(self.env.ref(f'{module}.menu_piece_rate').id in menus,role in ('payroll','manager'))

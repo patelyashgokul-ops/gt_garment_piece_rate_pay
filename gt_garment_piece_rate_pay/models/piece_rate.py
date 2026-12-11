@@ -199,6 +199,13 @@ class PieceRate(models.Model):
         Return explicit status and a record only on an unambiguous match.
         """
         self.check_access('read')
+        for record, model_name in ((company, 'res.company'), (worker, 'gt.gpr.worker'),
+                                   (product, 'product.product'), (operation, 'gt.gpr.operation')):
+            if not record or record._name != model_name or len(record) != 1:
+                raise ValidationError(_('Supply a single company, employee-linked worker, product and operation.'))
+        # All access checks use the service caller, even when a trusted internal
+        # caller passes recordsets created under a different environment.
+        company, worker, product, operation = [record.with_env(self.env) for record in (company, worker, product, operation)]
         self._validate_company_access(company.id)
         if not work_date or not worker or not product or not operation:
             raise ValidationError(_('Company, employee-linked worker, product, operation and actual work date are required.'))

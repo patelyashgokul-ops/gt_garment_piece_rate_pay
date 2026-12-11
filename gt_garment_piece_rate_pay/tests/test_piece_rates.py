@@ -26,7 +26,7 @@ class TestPieceRates(GPRCase):
                 self.rate(rate_amount=amount)
         rate=self.rate()
         with self.assertRaises(ValidationError):
-            rate.rate_amount=float('nan')
+            rate.write({'rate_amount':float('nan')})
 
     def test_t18_unsupported_basis(self):
         for qty in (0,-1,2,50,1.5,10.9,True):

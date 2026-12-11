@@ -18,7 +18,7 @@ class GPRCase(TransactionCase):
         super().setUpClass()
         cls.company = cls.env['res.company'].create({'name': 'GPR Company A'})
         cls.other_company = cls.env['res.company'].create({'name': 'GPR Company B'})
-        cls.env = cls.env(context=dict(cls.env.context, allowed_company_ids=[cls.company.id, cls.other_company.id]))
+        cls.env = cls.env(context=dict(cls.env.context, allowed_company_ids=[cls.company.id, cls.other_company.id], no_reset_password=True))
         cls.users = {}
         for role in ('manager', 'supervisor', 'operator', 'quality', 'payroll'):
             cls.users[role] = new_test_user(cls.env, login=f'gpr_{cls.__name__}_{role}',

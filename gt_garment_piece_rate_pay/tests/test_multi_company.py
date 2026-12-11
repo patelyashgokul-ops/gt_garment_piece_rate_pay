@@ -5,7 +5,8 @@ from uuid import uuid4
 from psycopg2.errors import SerializationFailure
 from odoo import api, Command, SUPERUSER_ID
 from odoo.exceptions import AccessError, UserError, ValidationError
-from odoo.tests import new_test_user
+from odoo.tests import new_test_user, TransactionCase, tagged
+from odoo.tools import mute_logger
 
 from .common import GPRCase
 
@@ -37,6 +38,15 @@ class TestMultiCompany(GPRCase):
         with self.assertRaises(AccessError):
             foreign.write({'name':'Forbidden edit'})
 
+    def test_shared_product_and_company_codes(self):
+        rec=self.env['gt.gpr.operation'].create({'name':'Other company same code','code':self.operation.code,'barcode':self.operation.barcode,'company_id':self.other_company.id})
+        self.assertEqual(rec.code,self.operation.code)
+        self.assertFalse(self.product.company_id)
+        self.assertEqual(self.mapping.product_id,self.product)
+
+
+@tagged('post_install', '-at_install')
+class TestConcurrency(TransactionCase):
     def test_t46_concurrent_approval(self):
         """Real committed fixtures and concurrent independent DB transactions.
 
@@ -44,12 +54,14 @@ class TestMultiCompany(GPRCase):
         Do not commit the TransactionCase cursor or its ordinary fixtures.
         """
         registry=self.env.registry
+        self.enterContext(mute_logger('odoo.sql_db'))
         self.assertTrue(self.cr.dbname.startswith('gpr_p1_test_'),'Concurrency fixtures require a disposable GPR test database')
         token=uuid4().hex
         with registry.cursor() as cr:
-            env=api.Environment(cr,SUPERUSER_ID,{})
+            cr.execute("SET LOCAL lock_timeout = '10s'")
+            env=api.Environment(cr,SUPERUSER_ID,{'no_reset_password':True})
             company=env['res.company'].create({'name':f'GPR concurrency {token}'})
-            env=env(context={'allowed_company_ids':[company.id]})
+            env=env(context={'allowed_company_ids':[company.id],'no_reset_password':True})
             manager=new_test_user(env,login=f'gpr_concurrency_{token}',
                 groups='base.group_user,gt_garment_piece_rate_pay.group_manager',
                 company_id=company.id,company_ids=[Command.set(company.ids)])
@@ -69,6 +81,7 @@ class TestMultiCompany(GPRCase):
                 for attempt in range(3):
                     try:
                         with registry.cursor() as cr:
+                            cr.execute("SET LOCAL lock_timeout = '10s'")
                             cr.execute("SELECT pg_backend_pid(), current_setting('transaction_isolation')")
                             pid,isolation=cr.fetchone()
                             if isolation != 'repeatable read':
@@ -112,8 +125,3 @@ class TestMultiCompany(GPRCase):
             states=env['gt.gpr.rate'].browse(ids).mapped('state')
             self.assertCountEqual(states,['approved','draft'])
 
-    def test_shared_product_and_company_codes(self):
-        rec=self.env['gt.gpr.operation'].create({'name':'Other company same code','code':self.operation.code,'barcode':self.operation.barcode,'company_id':self.other_company.id})
-        self.assertEqual(rec.code,self.operation.code)
-        self.assertFalse(self.product.company_id)
-        self.assertEqual(self.mapping.product_id,self.product)
