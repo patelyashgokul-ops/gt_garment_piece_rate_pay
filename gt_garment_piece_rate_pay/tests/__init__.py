@@ -7,3 +7,5 @@ from . import test_bundle_operation
 from . import test_scan_station
 from . import test_work_entry
 from . import test_production_security
+from . import test_production_concurrency
+from . import test_production_performance

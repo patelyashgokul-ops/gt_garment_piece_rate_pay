@@ -125,6 +125,7 @@ class Bundle(models.Model):
             vals['quantity'] = positive_integer(vals.get('quantity', 1))
             company = vals.setdefault('company_id', self.env.company.id)
             self._validate_company_access(company)
+            production_lock(self.env, [company])
             sequence = self.env['ir.sequence'].with_company(company).next_by_code('gt.gpr.bundle')
             vals['name'] = self._clean_identifier(vals.get('name', sequence or 'GPR/' + uuid4().hex.upper()))
             vals['barcode'] = self._clean_identifier(vals.get('barcode', f'GPR-B-{company}-{uuid4().hex.upper()}'))
