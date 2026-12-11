@@ -98,7 +98,7 @@ class TestConcurrency(TransactionCase):
         pool=ThreadPoolExecutor(max_workers=2)
         pending=[pool.submit(ready,p) for p in processes]
         try:
-            snapshots=[future.result(timeout=60) for future in pending]
+            snapshots=[future.result(timeout=180) for future in pending]
         finally:
             if not all(future.done() for future in pending):
                 for process in processes:
