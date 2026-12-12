@@ -84,10 +84,16 @@ class TestFinancialPerformance(FinancialCase):
                 approved_by=self.users['manager'].id,approved_at=now,adjustment_earning_date=today,state='approved'))
         self.env['gt.gpr.adjustment']._generate(adjustment_values)
         _logger.info('Phase 4 volume fixture: 1000 approved adjustments ready')
+        self.env.flush_all()
+        self.env.cr.execute('ANALYZE gt_gpr_earning_entry, gt_gpr_earning_allocation, gt_gpr_adjustment, gt_gpr_work_entry, gt_gpr_quality_review')
         for i,w in enumerate(workers[:100]):
             sheet = self.generate(worker_ids=w.ids,include_approved_adjustments=False)
             if i % 2 == 0:
                 self.approve(sheet)
+            if (i+1) % 20 == 0:
+                self.env.flush_all()
+                self.env.cr.execute('ANALYZE gt_gpr_earning_allocation, gt_gpr_sheet, gt_gpr_sheet_line')
+                _logger.info('Phase 4 volume fixture: %s of 100 historical sheets ready',i+1)
         _logger.info('Phase 4 volume fixture: 100 historical sheets ready')
         for e in entries[:20]:
             self.env['gt.gpr.exception']._raise_condition(e,'quality_decision_dispute','Synthetic operational follow-up; preserve original confirmed evidence')
