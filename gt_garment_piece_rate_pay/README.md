@@ -51,8 +51,8 @@ remain separately identified. Supplementary sheets can reference an approved
 original while selecting only additional unallocated sources.
 
 Adjustments require a documented entitlement/correction case, source or private
-evidence, calculation basis and independent manager approval. Financial eligibility
-requires that source or evidence at submission and approval. A draft may first be
+evidence, calculation basis and independent manager approval. Submission and approval
+require that source or evidence. A draft may first be
 saved so private evidence can be attached to its actual protected record.
 Financial eligibility
 is the actual approval business date. Negative amounts are restricted to documented

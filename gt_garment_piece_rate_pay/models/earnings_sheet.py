@@ -343,7 +343,7 @@ class EarningsSheet(models.Model):
                     if a.earning_entry_id else dict(approved_by=a.adjustment_id.approved_by.id,
                         approved_at=str(a.adjustment_id.approved_at),case=a.adjustment_id.correction_case_reference)) for a in active],
             workers=[dict(id=l.worker_id.id, employee=l.employee_id.id, name=l.worker_name_snapshot, code=l.worker_code_snapshot,
-                **{k: amount(l[k]) for k in summary_keys}) for l in self.line_ids.sorted('worker_id')],
+                **{k: amount(l[k]) for k in summary_keys}) for l in self.line_ids.sorted(lambda line: line.worker_id.id)],
             total=amount(self.total_earnings), exceptions=self.exception_snapshot)
 
     @atomic
@@ -371,7 +371,11 @@ class EarningsSheet(models.Model):
             review_reference=self.name, worker_count=self.worker_count, accepted_operation_quantity=self.total_accepted_quantity,
             production_source_count=self.earning_entry_count, operational_exception_count=self.env['gt.gpr.exception'].search_count([
                 ('work_entry_id', 'in', self.allocation_ids.earning_entry_id.work_entry_id.ids), ('state', '!=', 'resolved'), ('exception_category', '=', 'operational')]),
-            operational_review_lines=canonical(operational), assigned_reviewer_id=reviewer.id,
+            operational_review_lines='\n\n'.join(
+                'Worker: {worker} [{worker_code}]\nBundle: {bundle} | Operation: {operation} | Accepted operation-pieces: {quantity}\n'
+                'Work date: {work_date} | Acceptance date: {acceptance_date} | Production line: {production_line}'.format(**row)
+                for row in operational) or _('No standard production sources; authorized financial preparation is reviewed separately.'),
+            assigned_reviewer_id=reviewer.id,
             snapshot_fingerprint=digest, state='pending'))
         task(review, reviewer, _('Review production evidence'))
         return True
