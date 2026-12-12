@@ -290,10 +290,28 @@ class EarningsSheet(models.Model):
         active = self.allocation_ids.filtered(lambda a: a.state != 'released')
         if not active:
             raise ValidationError(_('An earnings sheet must contain an active source.'))
+        active.fetch([name for name, field in active._fields.items() if field.store and not field.compute
+            and field.type not in ('one2many','many2many')])
         standard_sources, adjustment_sources = active.earning_entry_id, active.adjustment_id
         if (set(standard_sources.exists().ids) != set(standard_sources.ids)
                 or set(adjustment_sources.exists().ids) != set(adjustment_sources.ids)):
             raise ValidationError(_('An allocated financial source no longer exists.'))
+        # Related records reached through individual allocation rows can lose
+        # their shared prefetch set. Fetch the complete source graph explicitly
+        # before validating it, including after the company guard clears caches.
+        standard_sources.fetch(['company_id','currency_id','worker_id','earning_date','work_date','acceptance_date',
+            'amount','accepted_quantity','rate_amount_snapshot','rate_basis_qty_snapshot','work_entry_id',
+            'rate_snapshot_id','rate_id','source_quality_review_id','source_rework_id','production_line_id',
+            'product_id','operation_id','bundle_id'])
+        adjustment_sources.fetch(['company_id','currency_id','worker_id','adjustment_earning_date','amount',
+            'state','approved_by','approved_at','correction_case_reference'])
+        standard_sources.work_entry_id.fetch(['state'])
+        standard_sources.source_quality_review_id.fetch(['state','accepted_quantity','work_entry_id'])
+        standard_sources.source_rework_id.fetch(['state','accepted_quantity','work_entry_id'])
+        standard_sources.rate_snapshot_id.fetch(['work_entry_id','currency_id','rate_amount_snapshot','rate_basis_qty_snapshot'])
+        self.line_ids.fetch([name for name, field in self.env['gt.gpr.sheet.line']._fields.items()
+            if field.store and not field.compute and field.type not in ('one2many','many2many')])
+        latest_day = min(self.date_end, production_today(self))
         contested = self.env['gt.gpr.earnings.dispute'].search_count([('company_id', '=', self.company_id.id),
             ('state', 'in', ['open', 'in_review']), ('dispute_type', '!=', 'missing_rework_compensation'), '|',
             ('earning_entry_id', 'in', active.earning_entry_id.ids), ('work_entry_id', 'in', active.earning_entry_id.work_entry_id.ids)])
@@ -308,7 +326,7 @@ class EarningsSheet(models.Model):
                     or source.worker_id != a.worker_id or a.sheet_line_id.sheet_id != self or a.sheet_line_id.worker_id != a.worker_id
                     or amount(a.amount_snapshot) != amount(source.amount) or a.earning_date_snapshot != day
                     or a.company_id != self.company_id or a.currency_id != self.currency_id
-                    or day > min(self.date_end, production_today(self)) or (day < self.date_start and not self.include_prior_unallocated)):
+                    or day > latest_day or (day < self.date_start and not self.include_prior_unallocated)):
                 raise ValidationError(_('Source identity, date, company, currency or amount does not reconcile.'))
             if a.earning_entry_id:
                 event = source.source_quality_review_id or source.source_rework_id
