@@ -97,13 +97,22 @@ class TestFinancialPerformance(FinancialCase):
         self.assertEqual(len(earnings),25000)
         self.assertEqual(sum(entries.mapped('accepted_quantity')),25000)
         self.assertEqual(bundle.total_completed_operation_pieces,25000)
+        # All fixture rows are uncommitted in this TransactionCase. Autovacuum
+        # cannot analyze them from another transaction, so refresh their planner
+        # statistics explicitly before measuring the SQL anti-join selectors.
+        self.env.flush_all()
+        self.env.cr.execute('ANALYZE gt_gpr_earning_entry, gt_gpr_earning_allocation, gt_gpr_adjustment, gt_gpr_sheet, gt_gpr_sheet_line, gt_gpr_work_entry, gt_gpr_quality_review')
+        _logger.info('Phase 4 volume fixture: planner statistics refreshed')
         fixture_seconds = perf_counter()-started
         observed = {}
+        query_counts = {}
 
         def measure(name, operation):
             t = perf_counter()
+            queries_before = self.env.cr.sql_log_count
             result = operation()
             observed[name] = round(perf_counter()-t,6)
+            query_counts[name] = self.env.cr.sql_log_count - queries_before
             _logger.info('Phase 4 measured %s: %.6f seconds',name,observed[name])
             return result
 
@@ -123,10 +132,14 @@ class TestFinancialPerformance(FinancialCase):
         measure('adjustment_search',lambda:self.as_role('gt.gpr.adjustment','payroll').search_read([('company_id','=',self.company.id)],['name','amount','state'],limit=80))
         measure('unallocated_earnings_search',lambda:self.as_role('gt.gpr.earning.entry','payroll').search_read(
             [('company_id','=',self.company.id),('allocation_status','=','available')],['name','amount'],limit=80))
+        self.assertLess(query_counts['manager_approval'],sheet.earning_entry_count // 2,
+            'Approval must not issue an existence query for each earning source')
         report = dict(synthetic_counts=dict(workers=300,earnings=25000,adjustments=1000,existing_sheets=100,
             existing_reserved_sheets=50,existing_approved_sheets=50,unresolved_exceptions=20),
             fixture_creation_seconds=round(fixture_seconds,3),timings_seconds=observed,
+            query_counts=query_counts,
             generated_sources=sheet.earning_entry_count,generated_adjustments=sheet.adjustment_count,
             review_read_cache='invalidated before measurement',
+            fixture_statistics='ANALYZE after trusted bulk fixture creation; autovacuum cannot see uncommitted TransactionCase rows',
             method='Trusted bulk ORM evidence fixture, reconciled before timing. Timed operations use ordinary users and public workflows in one transaction; no network/browser time or throughput threshold is asserted.')
         (Path(__file__).resolve().parents[1]/'.test/phase4_performance.json').write_text(json.dumps(report,indent=2))

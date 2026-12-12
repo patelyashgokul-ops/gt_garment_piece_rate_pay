@@ -289,6 +289,10 @@ class EarningsSheet(models.Model):
         active = self.allocation_ids.filtered(lambda a: a.state != 'released')
         if not active:
             raise ValidationError(_('An earnings sheet must contain an active source.'))
+        standard_sources, adjustment_sources = active.earning_entry_id, active.adjustment_id
+        if (set(standard_sources.exists().ids) != set(standard_sources.ids)
+                or set(adjustment_sources.exists().ids) != set(adjustment_sources.ids)):
+            raise ValidationError(_('An allocated financial source no longer exists.'))
         contested = self.env['gt.gpr.earnings.dispute'].search_count([('company_id', '=', self.company_id.id),
             ('state', 'in', ['open', 'in_review']), ('dispute_type', '!=', 'missing_rework_compensation'), '|',
             ('earning_entry_id', 'in', active.earning_entry_id.ids), ('work_entry_id', 'in', active.earning_entry_id.work_entry_id.ids)])
@@ -299,7 +303,7 @@ class EarningsSheet(models.Model):
             by_line[a.sheet_line_id.id].append(a.id)
             source = a.earning_entry_id or a.adjustment_id
             day = source.earning_date if a.earning_entry_id else source.adjustment_earning_date
-            if (not source.exists() or source.company_id != self.company_id or source.currency_id != self.currency_id
+            if (source.company_id != self.company_id or source.currency_id != self.currency_id
                     or source.worker_id != a.worker_id or a.sheet_line_id.sheet_id != self or a.sheet_line_id.worker_id != a.worker_id
                     or amount(a.amount_snapshot) != amount(source.amount) or a.earning_date_snapshot != day
                     or a.company_id != self.company_id or a.currency_id != self.currency_id
