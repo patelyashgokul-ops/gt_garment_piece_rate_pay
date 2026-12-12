@@ -52,6 +52,9 @@ original while selecting only additional unallocated sources.
 
 Adjustments require a documented entitlement/correction case, source or private
 evidence, calculation basis and independent manager approval. Financial eligibility
+requires that source or evidence at submission and approval. A draft may first be
+saved so private evidence can be attached to its actual protected record.
+Financial eligibility
 is the actual approval business date. Negative amounts are restricted to documented
 historical calculation corrections with an authorized process reference, cannot
 exceed the original credited amount cumulatively, and cannot create a negative

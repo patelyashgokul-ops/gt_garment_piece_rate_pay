@@ -111,7 +111,7 @@ class EarningsAdjustment(models.Model):
             vals.update(name='GPR-ADJ/' + uuid4().hex, state='draft', requested_by=self.env.uid, requested_at=fields.Datetime.now())
             prepared.append(vals)
         record = self._generate(prepared).with_user(self.env.user)
-        record._validate_adjustment()
+        record._validate_adjustment(require_support=False)
         return record
 
     def write(self, vals):
@@ -133,10 +133,10 @@ class EarningsAdjustment(models.Model):
                 'exception_id':'gt.gpr.exception', 'dispute_id':'gt.gpr.earnings.dispute'})
         with self.env.cr.savepoint():
             result = super(EarningsAdjustment, self)._transition(vals)
-            self._validate_adjustment()
+            self._validate_adjustment(require_support=False)
         return result
 
-    def _validate_adjustment(self):
+    def _validate_adjustment(self, require_support=True):
         for rec in self:
             if rec.currency_id != rec.company_id.currency_id or not math.isfinite(rec.amount) or rec.currency_id.is_zero(rec.amount):
                 raise ValidationError(_('Use a finite, nonzero company-currency amount.'))
@@ -182,7 +182,7 @@ class EarningsAdjustment(models.Model):
             attachments.check_access('read')
             if any(a.public or a.access_token or a.company_id != rec.company_id or a.res_model != rec._name or a.res_id != rec.id for a in attachments):
                 raise ValidationError(_('Attach private evidence directly to this adjustment.'))
-            if not (earning or rec.work_entry_id or rec.rework_id or attachments):
+            if require_support and not (earning or rec.work_entry_id or rec.rework_id or attachments):
                 raise ValidationError(_('Supporting source or evidence is required.'))
             line = earning.production_line_id or rec.rework_id.production_line_id or rec.work_entry_id.production_line_id
             rec._transition({'production_line_id': line.id})

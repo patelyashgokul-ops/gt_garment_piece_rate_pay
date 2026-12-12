@@ -50,9 +50,21 @@ class TestEarningsAdjustment(FinancialCase):
 
     def test_AD04_AD05_AD06_AD07_AD08_invalid_inputs(self):
         earning = self.earning()
-        for vals in ({'amount':0}, {'amount':float('inf')}, {'amount':float('nan')}, {'reason':''}, {'calculation_basis':''}, {'original_earning_id':False}):
+        for vals in ({'amount':0}, {'amount':float('inf')}, {'amount':float('nan')}, {'reason':''}, {'calculation_basis':''}):
             with self.assertRaises(ValidationError), self.cr.savepoint():
                 self.adjustment(earning, **vals)
+
+    def test_AD08_evidence_only_draft_requires_support_before_submission(self):
+        from odoo import Command
+        adjustment = self.adjustment(adjustment_type='authorized_manual_compensation')
+        with self.assertRaises(ValidationError):
+            adjustment.action_submit()
+        attachment = self.as_role('ir.attachment','payroll').create(dict(name='Signed additional entitlement',
+            raw=b'Signed compensation evidence',res_model=adjustment._name,res_id=adjustment.id))
+        adjustment.write({'evidence_attachment_ids':[Command.link(attachment.id)]})
+        self.approve_adjustment(adjustment)
+        self.assertEqual(adjustment.state,'approved')
+        self.assertEqual(self.generate().total_earnings,20)
 
     def test_AD09_cross_company_worker(self):
         earning = self.earning()
