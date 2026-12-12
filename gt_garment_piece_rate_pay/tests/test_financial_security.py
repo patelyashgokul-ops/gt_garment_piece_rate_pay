@@ -1,3 +1,4 @@
+from lxml import etree
 from odoo import Command
 from odoo.tests import Form
 from odoo.exceptions import AccessError, ValidationError
@@ -5,6 +6,33 @@ from .financial_common import FinancialCase
 
 
 class TestFinancialSecurity(FinancialCase):
+    def test_financial_menus_and_approval_controls(self):
+        financial = {'payroll', 'manager'}
+        menu_targets = {
+            'menu_earnings_sheet': ('gt.gpr.sheet', financial),
+            'menu_generate_sheet': ('gt.gpr.sheet.generate.wizard', financial),
+            'menu_earnings_adjustment': ('gt.gpr.adjustment', financial),
+            'menu_earnings_dispute': ('gt.gpr.earnings.dispute', financial),
+            'menu_sheet_review': ('gt.gpr.sheet.review', {'supervisor', 'manager'}),
+        }
+        for role in ('operator', 'quality', 'supervisor', 'payroll', 'manager'):
+            visible = self.as_role('ir.ui.menu', role)._visible_menu_ids()
+            for name, (target, roles) in menu_targets.items():
+                menu = self.env.ref('gt_garment_piece_rate_pay.' + name)
+                self.assertEqual(menu.id in visible, role in roles, (role, name))
+                if role in roles:
+                    self.assertEqual(menu.action.with_user(self.users[role]).res_model, target)
+        for role in financial:
+            view = self.as_role('gt.gpr.sheet', role).get_view(view_type='form')
+            form = etree.fromstring(view['arch'])
+            self.assertEqual(bool(form.xpath("//button[@name='action_open_approval']")), role == 'manager')
+            self.assertTrue(form.xpath("//div[@role='status']"))
+            wizard = self.as_role('gt.gpr.sheet.generate.wizard', role)
+            data = wizard.fields_get(['original_sheet_id', 'worker_ids', 'estimated_total_earnings'])
+            self.assertIn('approved', str(data['original_sheet_id']['domain']))
+            self.assertIn('company_id', str(data['worker_ids']['domain']))
+            self.assertEqual(data['estimated_total_earnings']['currency_field'], 'currency_id')
+
     def test_SEC01_SEC02_SEC03_model_confidentiality(self):
         self.earning()
         sheet = self.generate()

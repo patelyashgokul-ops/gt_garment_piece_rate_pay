@@ -44,7 +44,7 @@
             <button name="action_view_prior" type="object" string="Prior-period Sources" icon="fa-list" class="oe_stat_button" />
             <button name="action_view_supplementary" type="object" string="Supplementary Sheets" icon="fa-list" class="oe_stat_button" />
           </div>
-          <div class="alert alert-info">Approved piece earnings are payroll-ready entitlements. Approval is not proof of payment, payroll compliance or accounting settlement.</div>
+          <div class="alert alert-info" role="status">Approved piece earnings are payroll-ready entitlements. Approval is not proof of payment, payroll compliance or accounting settlement.</div>
           <group>
             <field name="name" readonly="1" />
             <field name="company_id" readonly="id != False" />

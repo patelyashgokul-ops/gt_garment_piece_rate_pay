@@ -30,7 +30,7 @@
           <field name="state" widget="statusbar"/>
         </header>
         <sheet>
-          <div class="alert alert-info">Recovery converts rejected pieces to accepted pieces. Standard operation earnings belong to the original worker; another worker requires separate compensation review.</div>
+          <div class="alert alert-info" role="status">Recovery converts rejected pieces to accepted pieces. Standard operation earnings belong to the original worker; another worker requires separate compensation review.</div>
           <group col="4">
             <field name="name" readonly="1"/>
             <field name="company_id" readonly="1"/>

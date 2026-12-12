@@ -16,7 +16,7 @@
           <field name="sheet_type" />
           <field name="original_sheet_id" />
         </group>
-        <div class="alert alert-info">Preview does not reserve sources. Generation revalidates availability; actual counts and totals appear on the generated sheet.</div>
+        <div class="alert alert-info" role="status">Preview does not reserve sources. Generation revalidates availability; actual counts and totals appear on the generated sheet.</div>
         <group>
           <field name="candidate_worker_count" readonly="1" />
           <field name="candidate_earning_count" readonly="1" />
