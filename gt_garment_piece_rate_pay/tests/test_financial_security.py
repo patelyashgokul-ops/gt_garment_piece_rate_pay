@@ -95,6 +95,15 @@ class TestFinancialSecurity(FinancialCase):
         model=self.env.ref('gt_garment_piece_rate_pay.action_sheet_review').res_model
         self.assertEqual(model,'gt.gpr.sheet.review')
 
+    def test_ledger_views_show_authoritative_allocation_status(self):
+        ledger=self.as_role('gt.gpr.earning.entry','payroll')
+        for kind in ('list','form'):
+            arch=ledger.get_view(view_type=kind)['arch']
+            self.assertIn('name="allocation_status"',arch)
+            self.assertNotIn('name="state"',arch)
+            self.assertIn('name="current_sheet_id"',arch)
+            self.assertIn('name="approved_sheet_id"',arch)
+
     def test_backend_adjustment_form_defaults_and_save(self):
         earning = self.earning()
         with Form(self.as_role('gt.gpr.adjustment','payroll')) as form:
