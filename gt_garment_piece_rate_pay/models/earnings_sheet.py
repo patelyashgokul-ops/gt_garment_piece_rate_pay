@@ -366,6 +366,12 @@ class EarningsSheet(models.Model):
             bundle=a.bundle_reference_snapshot, operation=a.operation_name_snapshot, quantity=a.accepted_quantity_snapshot,
             work_date=str(a.work_date_snapshot), acceptance_date=str(a.acceptance_date_snapshot),
             production_line=a.earning_entry_id.production_line_id.name) for a in self.allocation_ids if a.state == 'reserved' and a.earning_entry_id]
+        production_workers = self.allocation_ids.filtered(lambda a:a.state == 'reserved' and a.earning_entry_id).worker_id
+        active_workers = self.allocation_ids.filtered(lambda a:a.state == 'reserved').worker_id
+        for line in self.line_ids.filtered(lambda line:line.worker_id in active_workers - production_workers):
+            operational.append(dict(worker=line.worker_name_snapshot,worker_code=line.worker_code_snapshot,
+                bundle='-',operation=_('No standard production in this revision'),quantity=0,
+                work_date='-',acceptance_date='-',production_line='-'))
         review = self.env['gt.gpr.sheet.review']._generate(dict(name='Production Review/' + uuid4().hex,
             company_id=self.company_id.id, sheet_id=self.id, revision_number=self.revision_number,
             review_reference=self.name, worker_count=self.worker_count, accepted_operation_quantity=self.total_accepted_quantity,

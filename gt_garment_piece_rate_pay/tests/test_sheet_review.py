@@ -3,6 +3,18 @@ from .financial_common import FinancialCase
 
 
 class TestSheetReview(FinancialCase):
+    def test_adjustment_only_review_preserves_worker_identity_without_amounts(self):
+        earning = self.earning()
+        self.approve(self.generate())
+        self.approve_adjustment(self.adjustment(earning))
+        sheet = self.generate()
+        sheet.action_submit(self.users['supervisor'].id)
+        review = sheet.review_ids.with_user(self.users['supervisor'])
+        self.assertIn(self.worker.name,review.operational_review_lines)
+        self.assertIn('Accepted operation-pieces: 0',review.operational_review_lines)
+        self.assertNotIn('calculation_basis',review.operational_review_lines)
+        self.assertEqual(review.production_source_count,0)
+        self.assertEqual(review.accepted_operation_quantity,0)
     def test_AP01_AP03_review_task(self):
         self.earning()
         sheet = self.generate()
