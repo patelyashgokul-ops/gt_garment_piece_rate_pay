@@ -40,12 +40,16 @@ class TestLateEarnings(FinancialCase):
             self.review(entry,100,role='manager',inspection_date=day)
         old = self.ledger(entry)
         self.assertEqual(old.earning_date,day)
+        with patch.object(fields.Datetime,'now',return_value=datetime.combine(day,time(12))), patch(
+                'odoo.addons.gt_garment_piece_rate_pay.models.earnings_adjustment.production_today',return_value=day):
+            old_adjustment = self.approve_adjustment(self.adjustment(old,amount=20))
         sheet = self.generate()
         self.assertNotIn(old,sheet.allocation_ids.earning_entry_id)
         sheet.action_refresh(include_prior_unallocated=True)
         self.assertIn(old,sheet.allocation_ids.earning_entry_id)
-        self.assertEqual(sheet.prior_period_entry_count,1)
-        self.assertEqual(sheet.prior_period_earnings,old.amount)
+        self.assertEqual(sheet.prior_period_entry_count,2)
+        self.assertEqual(sheet.prior_period_earnings,old.amount+20)
+        self.assertEqual(old_adjustment.allocation_status,'reserved')
         self.assertEqual(len(old.allocation_ids.filtered(lambda a:a.state!='released')),1)
         self.assertTrue(sheet.action_open_refresh()['context']['default_include_prior_unallocated'])
         with self.assertRaises(ValidationError):

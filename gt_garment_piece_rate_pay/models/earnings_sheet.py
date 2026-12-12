@@ -181,7 +181,8 @@ class EarningsSheet(models.Model):
             candidate_earning_count=len(earnings), candidate_adjustment_count=len(adjustments),
             reserved_source_count=active['reserved'],
             approved_source_count=active['approved'],
-            prior_period_entry_count=len(earnings.filtered(lambda e: str(e.earning_date) < scope['date_start'])),
+            prior_period_entry_count=len(earnings.filtered(lambda e: str(e.earning_date) < scope['date_start']))
+                + len(adjustments.filtered(lambda a: str(a.adjustment_earning_date) < scope['date_start'])),
             unresolved_exception_count=len(self._exceptions(scope)), estimated_standard_earnings=float(standard),
             estimated_adjustment_amount=float(correction), estimated_total_earnings=float(standard + correction))
 

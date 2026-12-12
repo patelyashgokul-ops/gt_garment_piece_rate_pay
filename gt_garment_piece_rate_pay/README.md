@@ -56,7 +56,7 @@ require that source or evidence. A draft may first be
 saved so private evidence can be attached to its actual protected record.
 Financial eligibility
 is the actual approval business date. Negative amounts are restricted to documented
-historical calculation corrections with an authorized process reference, cannot
+historical standard-earning calculation corrections with an authorized process reference, cannot
 exceed the original credited amount cumulatively, and cannot create a negative
 worker total or be offset against another worker's positive earnings. These are
 financial corrections, not automatic wage deductions. Inspected cross-worker
